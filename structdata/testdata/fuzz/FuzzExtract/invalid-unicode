@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("<script type=application/ld+json>{\"x\":\"\xff\"}</script><script type=application/ld+json>{\"x\":\"\\uD800\"}</script>")

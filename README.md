@@ -9,7 +9,7 @@
 
 > **v1 - Experimental**: This library is in its initial release phase. APIs may change in future versions.
 
-A collection of well-tested, idiomatic Go utilities for common programming tasks. Most utility packages use only the standard library; `stringutil` and `textnorm` also use `golang.org/x/text` for Unicode text processing, and `aws` packages use the AWS SDK v2.
+A collection of well-tested, idiomatic Go utilities for common programming tasks. Most utility packages use only the standard library. The `stringutil` and `textnorm` packages use `golang.org/x/text` for Unicode text processing, `structdata` uses `golang.org/x/net/html` for HTML tokenization, and the `aws` packages use the AWS SDK v2.
 
 ## Installation
 
@@ -24,7 +24,7 @@ Requires Go 1.27.1 or later.
 - **Errors over panics**: All functions return errors instead of panicking
 - **Zero global state**: No singletons; all state is explicit
 - **Generic when useful**: Uses generics to reduce duplication without over-abstraction
-- **Minimal dependencies**: Utilities use the standard library, with `golang.org/x/text` for Unicode text processing; AWS helpers use the AWS SDK v2
+- **Minimal dependencies** use the standard library, `golang.org/x/text` for Unicode processing, `golang.org/x/net/html` for HTML tokenization, and the AWS SDK v2 for AWS helpers
 - **Context-aware**: Blocking operations accept `context.Context`
 
 ## Packages
@@ -34,6 +34,7 @@ Requires Go 1.27.1 or later.
 | [`sliceutil`](#sliceutil) | Generic slice operations (filter, map, reduce, chunk, etc.) |
 | [`stringutil`](#stringutil) | String manipulation and similarity algorithms |
 | [`textnorm`](#textnorm) | Deterministic text normalization pipelines |
+| [`structdata`](docs/packages/structdata.md) | Lossless JSON-LD extraction from HTML |
 | [`minhash`](#minhash) | Deterministic MinHash and LSH for near-duplicate text |
 | [`mathutil`](#mathutil) | Mathematical and statistical operations |
 | [`fileutil`](#fileutil) | File system operations with proper error handling |

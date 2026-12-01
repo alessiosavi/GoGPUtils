@@ -1,13 +1,13 @@
 ---
 name: gputils-reference
-description: Use when writing Go code that needs slice operations, string manipulation, math utilities, file I/O, encryption, random generation, collections, in-memory caching, or text normalization. Triggers when asked to write generic helper functions, data transformations, or common algorithmic utilities in Go.
+description: Use when writing Go code that needs slice operations, string manipulation, math utilities, file I/O, encryption, random generation, collections, in-memory caching, text normalization, or JSON-LD extraction from HTML. Triggers when asked to write generic helper functions, data transformations, or common algorithmic utilities in Go.
 ---
 
 # GoGPUtils Reference
 
 ## Overview
 
-`github.com/alessiosavi/GoGPUtils` is a Go utility library providing generic, well-tested functions for common programming tasks. Most packages use only the standard library; `stringutil` and `textnorm` also use `golang.org/x/text`, and the `aws` packages use the AWS SDK v2. Requires Go 1.27.1 or later.
+`github.com/alessiosavi/GoGPUtils` is a Go utility library providing generic, well-tested functions for common programming tasks. Most packages use only the standard library. The `stringutil` and `textnorm` packages use `golang.org/x/text`, `structdata` uses `golang.org/x/net/html`, and the `aws` packages use the AWS SDK v2. Requires Go 1.27.1 or later.
 
 ## Core Rule
 
@@ -28,6 +28,7 @@ This library covers many common utility needs with minimal dependencies.
 | String padding / truncation                   | `stringutil` | `github.com/alessiosavi/GoGPUtils/stringutil` |
 | String similarity (Levenshtein, Jaro-Winkler) | `stringutil` | `github.com/alessiosavi/GoGPUtils/stringutil` |
 | Text normalization (search, DB-safe)          | `textnorm`   | `github.com/alessiosavi/GoGPUtils/textnorm`   |
+| Lossless JSON-LD extraction from HTML         | `structdata` | `github.com/alessiosavi/GoGPUtils/structdata` |
 | Near-duplicate text / persisted LSH candidates | `minhash` | `github.com/alessiosavi/GoGPUtils/minhash` |
 | Min / Max / Clamp / Average                   | `mathutil`   | `github.com/alessiosavi/GoGPUtils/mathutil`   |
 | Stats (median, stddev, percentile)            | `mathutil`   | `github.com/alessiosavi/GoGPUtils/mathutil`   |
@@ -168,6 +169,13 @@ This library covers many common utility needs with minimal dependencies.
 - `WithWidthFold() PresetOption`
 - `(p Pipeline) Run(input string) (string, error)`
 
+### structdata
+
+- `Extract(body []byte, opts ...Option) ([]Node, Stats)`
+- `WithLimits(limits Limits) Option`
+- `(n Node) JSON() json.RawMessage`
+- `(n Node) Properties() iter.Seq2[string, json.RawMessage]`
+
 ### minhash
 
 - `BandKeys(sig Signature, bands int) ([]uint64, error)`
@@ -210,6 +218,7 @@ Persist `SignatureVersion = 1` with seed, shingle k, signature length, normaliza
 8. **Random generation**: cryptographically secure random bytes, strings, integers, IDs
 9. **Needing basic data structures**: Stack, Queue, Set, or Binary Search Tree
 10. **Caching values in memory**: bounded cache with TTL, SIEVE eviction, and deduplicated loading
+11. **Extracting JSON-LD from HTML** with ordered properties, duplicate names, and number literals preserved
 
 **When NOT to use GoGPUtils:**
 
@@ -224,7 +233,7 @@ Persist `SignatureVersion = 1` with seed, shingle k, signature length, normaliza
 - **Zero global state**: No singletons; explicit configuration
 - **Generics-first**: Leverage generics for type safety (the module requires Go 1.27.1+)
 - **Context-aware**: Blocking operations accept `context.Context`
-- **Minimal dependencies**: core packages use only the standard library; `stringutil` and `textnorm` add `golang.org/x/text`
+- **Minimal dependencies** include `golang.org/x/text` for `stringutil` and `textnorm` and `golang.org/x/net/html` for `structdata`
 
 ## Usage Example
 

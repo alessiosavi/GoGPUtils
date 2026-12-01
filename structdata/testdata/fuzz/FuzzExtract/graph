@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("<script type='APPLICATION/LD+JSON ; charset=utf-8'><!--{\"@context\":\"ctx\",\"@graph\":[{\"@id\":\"#a\",\"sku\":\"00123\",\"price\":49.90,\"price\":1e9999},null,{\"@id\":\"#b\"}]}--></script>")

@@ -23,11 +23,12 @@ Most of these packages use only the standard library; `stringutil` also uses `go
 | [collection](collection.md) | Data structures                    | Stack, Queue, Set, Binary Search Tree                                 |
 | [cache](cache.md)           | In-memory cache                    | SIEVE eviction, TTL, GetOrLoad, OnEvict, Stats, iteration             |
 
-## Text Processing
+## Text and HTML Processing
 
 | Package                                                     | Description                  | Dependencies        |
 | ----------------------------------------------------------- | ---------------------------- | ------------------- |
 | [textnorm](textnorm.md)                                     | Text normalization pipelines | `golang.org/x/text` |
+| [structdata](structdata.md)                                 | JSON-LD extraction from HTML | `golang.org/x/net/html` |
 | [minhash](minhash.md) | MinHash signatures and LSH candidate lookup | None |
 | [textnorm/stopwords](textnorm.md#package-textnormstopwords) | Embedded stopword lists      | None                |
 
@@ -70,8 +71,9 @@ graph TB
         CA[cache]
     end
 
-    subgraph Text["Text Processing"]
+    subgraph Text["Text and HTML Processing"]
         TN[textnorm]
+        SD[structdata]
         MH[minhash]
         SW[textnorm/stopwords]
     end

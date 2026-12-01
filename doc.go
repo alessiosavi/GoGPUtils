@@ -8,8 +8,9 @@
 //   - Errors over panics: All functions return errors instead of panicking
 //   - Zero global state: No singletons; all state is explicit
 //   - Generic when useful: Uses generics to reduce duplication without over-abstraction
-//   - Minimal dependencies: Utilities use the standard library, with golang.org/x/text
-//     for Unicode text processing in stringutil and textnorm; AWS helpers use the AWS SDK v2
+//   - Minimal dependencies: Utilities use the standard library, golang.org/x/text
+//     for Unicode text processing, and golang.org/x/net/html for HTML tokenization.
+//     AWS helpers use the AWS SDK v2.
 //   - Context-aware: Blocking operations accept context.Context
 //
 // # Packages
@@ -24,6 +25,7 @@
 //   - randutil: Cryptographically secure random generation
 //   - collection: Generic data structures (Stack, Queue, Set, BST)
 //   - textnorm: Deterministic text normalization pipelines
+//   - structdata: Lossless JSON-LD extraction from HTML
 //   - minhash: Deterministic MinHash and LSH for near-duplicate text
 //   - cache: Generic in-memory cache (SIEVE eviction, TTL, deduplicated loading)
 //   - aws: AWS SDK v2 helpers (S3, DynamoDB, SQS, SSM, Secrets Manager, Lambda)

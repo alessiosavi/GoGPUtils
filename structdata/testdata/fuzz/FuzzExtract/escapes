@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"@type\":[\"Citt\\u00e0\",\"Thing\"],\"a\":\"\\u0000\\u2028\\u2029\\uD83D\\uDE00\\/\\u003c/script>\"}")
