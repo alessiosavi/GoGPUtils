@@ -418,7 +418,7 @@ func (s *SafeStack[T]) Push(item T) {
 Run benchmarks with:
 
 ```bash
-go test -bench=. ./collection/
+go test -run '^$' -bench=. ./collection/
 ```
 
 | Benchmark                       | Description                        |

@@ -207,7 +207,7 @@ Builds a **persistence-safe normalization pipeline** for database storage:
 5. `TrimSpace()` — remove leading/trailing whitespace
 6. `CollapseWhitespace()` — collapse consecutive whitespace to single spaces
 
-Unlike `SearchPreset` and `CanonicalPreset`, this preset **preserves case and punctuation** — it only sanitizes and normalizes whitespace.
+Unlike `SearchPreset` and `CanonicalPreset`, this preset **preserves case and punctuation** — it only sanitizes, strips accents, and normalizes whitespace (and folds width when enabled).
 
 **Example:**
 
@@ -215,6 +215,55 @@ Unlike `SearchPreset` and `CanonicalPreset`, this preset **preserves case and pu
 input := string([]byte{'g', 'o', 0x00, 0xff, '!'})
 result, err := textnorm.DBSafePreset().Run(input)
 // result == "go\uFFFD!" (NUL removed, invalid byte replaced with replacement char)
+```
+
+### `MeaningPreset`
+
+```go
+func MeaningPreset(opts ...PresetOption) Pipeline
+```
+
+Builds a **meaning-preserving pipeline** for content fingerprints (cache keys, dedup hashes), where `S22+` must not collide with `S22`, or `4.5` with `45`:
+
+1. `SanitizeUTF8()` — replace each invalid byte with U+FFFD and remove NUL characters
+2. `DecodeHTMLEntities()` — decode HTML entities
+3. `NormalizeUnicodeLatin()` — strip diacritics from Latin bases only
+4. `FoldWidth()` _(optional, via `WithWidthFold()`)_ — fold full-width characters
+5. `NormalizeUnicodeLatin()` _(with width folding)_ — normalize characters and marks exposed by width folding
+6. `FoldCase()` — full Unicode case folding
+7. `PreserveMeaningPunct()` — replace other punctuation with spaces
+8. `TrimSpace()` — remove leading/trailing whitespace
+9. `CollapseWhitespace()` — collapse consecutive whitespace to single spaces
+
+Unlike `SearchPreset`, it never merges tokens. Punctuation is kept by neighbor rules (see `PreserveMeaningPunct`), so a `+` directly followed by other punctuation is lost: `S22+,` and `S22,` both become `s22`.
+
+**Example:**
+
+```go
+result, err := textnorm.MeaningPreset().Run("Galaxy S22+ &amp; Café, 4.5%")
+// result == "galaxy s22+ cafe 4.5%"
+```
+
+### `HygienePreset`
+
+```go
+func HygienePreset(opts ...PresetOption) Pipeline
+```
+
+Builds a **byte-hygiene pipeline** for text sent to an external model or embedded verbatim. It is the weakest cleaning level: case, punctuation, and diacritics are preserved, apart from decoded HTML entities and, with `WithWidthFold()`, full-width characters.
+
+1. `SanitizeUTF8()` — replace each invalid byte with U+FFFD and remove NUL characters
+2. `DecodeHTMLEntities()` — decode HTML entities
+3. `RemoveFormatChars()` — drop format and control characters
+4. `FoldWidth()` _(optional, via `WithWidthFold()`)_ — fold full-width characters
+5. `TrimSpace()` — remove leading/trailing whitespace
+6. `CollapseWhitespace()` — collapse consecutive whitespace to single spaces
+
+**Example:**
+
+```go
+result, err := textnorm.HygienePreset().Run("  Café &amp; Tea!  Yes  ")
+// result == "Café & Tea! Yes"
 ```
 
 ### `WithWidthFold`
@@ -433,6 +482,51 @@ keep := runes.Predicate(func(r rune) bool {
 })
 result, err := textnorm.New().FilterRunes(keep).Run("Go 1.23!")
 // result == "Go123"
+```
+
+### `DecodeHTMLEntities`
+
+```go
+func (p Pipeline) DecodeHTMLEntities() Pipeline
+```
+
+Appends an HTML-entity decoding stage.
+
+**Example:**
+
+```go
+result, err := textnorm.New().DecodeHTMLEntities().Run("Tom &amp; Jerry")
+// result == "Tom & Jerry"
+```
+
+### `RemoveFormatChars`
+
+```go
+func (p Pipeline) RemoveFormatChars() Pipeline
+```
+
+Appends a stage that drops Unicode format (`Cf`) and control (`Cc`) characters, such as zero-width spaces, BiDi marks, and NULs. Newlines and tabs are kept.
+
+**Example:**
+
+```go
+result, err := textnorm.New().RemoveFormatChars().Run("zero\u200bwidth\x00")
+// result == "zerowidth"
+```
+
+### `PreserveMeaningPunct`
+
+```go
+func (p Pipeline) PreserveMeaningPunct() Pipeline
+```
+
+Appends a stage that replaces each rejected character with a space, so tokens never merge. Letters, numbers, whitespace, and combining marks are kept, as is the punctuation that carries meaning: `.` and `,` between two digits, `+` after a letter, digit, or `+` when followed by whitespace, another `+`, or the end of the input, and `%` after a digit. Numeric separators are not unified: `1,000` and `1.000` stay distinct.
+
+**Example:**
+
+```go
+result, err := textnorm.New().PreserveMeaningPunct().Run("S22+ (1,000) 4.5% a-b")
+// result == "S22+  1,000  4.5% a b"
 ```
 
 ---

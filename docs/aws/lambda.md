@@ -13,7 +13,7 @@ The `aws/lambda` package provides helpers for AWS Lambda operations, including i
 - Invoke functions (sync and async)
 - List and describe functions
 - Deploy code from S3 or ZIP
-- Manage function configuration
+- Delete functions and retrieve tags
 
 ## Client Creation
 

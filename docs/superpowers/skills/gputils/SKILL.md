@@ -265,4 +265,4 @@ grouped := sliceutil.GroupBy(numbers, func(n int) string {
 
 ## Cross-Reference
 
-For exact function signatures and source locations, query the Graphify MCP server (if available in your environment) with the function name or a description of what you need.
+To locate a function, query the Graphify MCP server (if available in your environment) with the function name or a description of what you need, then read the source or `go doc` for its exact signature.

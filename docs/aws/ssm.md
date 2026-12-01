@@ -263,8 +263,8 @@ type mockSSMAPI struct {
 func (m *mockSSMAPI) GetParameter(ctx context.Context, params *ssmsdk.GetParameterInput, optFns ...func(*ssmsdk.Options)) (*ssmsdk.GetParameterOutput, error) {
     return &ssmsdk.GetParameterOutput{
         Parameter: &types.Parameter{
-            Name:  aws.String("/app/config/key"),
-            Value: aws.String("test-value"),
+            Name:  awssdk.String("/app/config/key"),
+            Value: awssdk.String("test-value"),
             Type:  types.ParameterTypeString,
         },
     }, nil

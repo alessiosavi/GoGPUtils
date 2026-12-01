@@ -125,14 +125,17 @@ err := client.PutItem(ctx, "users", user)
 
 // Get an item
 var result User
-err := client.GetItem(ctx, "users", dynamodb.Key{"pk": "user-123"}, &result)
+err = client.GetItem(ctx, "users", dynamodb.Key{"pk": "user-123"}, &result)
 
 // Query items
 keyExpr := expression.Key("pk").Equal(expression.Value("user-123"))
-result, err := client.Query(ctx, "users", keyExpr)
+queryResult, err := client.Query(ctx, "users", keyExpr)
+if err != nil {
+    return err
+}
 
 var users []User
-err = result.Unmarshal(&users)
+err = queryResult.Unmarshal(&users)
 
 // Batch operations
 items := []any{user1, user2, user3}
@@ -297,20 +300,19 @@ cfg, err := aws.LoadConfig(ctx,
 
 ### Client Options
 
-Each service client supports additional options:
+The S3 client supports additional options:
 
 ```go
 // S3 with custom part size for multipart uploads
 s3Client, err := s3.NewClient(cfg,
     s3.WithUploaderConcurrency(10),
-    s3.WithDownloaderConcurrency(10),
     s3.WithPartSize(10 * 1024 * 1024), // 10 MB parts
 )
 ```
 
 ## Error Handling
 
-All errors are wrapped with context:
+Most operations return package sentinels for failures they recognize and wrap other errors with the service and operation. `s3.DeleteObjects` is an exception: it reports failures per key:
 
 ```go
 data, err := client.GetObject(ctx, "bucket", "key")

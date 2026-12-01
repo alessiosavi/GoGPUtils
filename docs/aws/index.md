@@ -103,14 +103,14 @@ cfg, err := aws.LoadConfig(ctx,
     aws.WithRegion("us-west-2"),
     aws.WithProfile("production"),
     aws.WithRetryMaxAttempts(5),
-    aws.WithRetryMode(aws.RetryModeAdaptive),
+    aws.WithRetryMode(awssdk.RetryModeAdaptive), // awssdk: github.com/aws/aws-sdk-go-v2/aws
     aws.WithEndpoint("http://localhost:4566"), // LocalStack
 )
 ```
 
 ## Common Errors
 
-All operations return wrapped errors with context. The following sentinel errors are defined in the core `aws` package:
+Most operations return a sentinel error for failures they recognize (for example `s3.ErrObjectNotFound`) and wrap other errors with `aws.WrapError(service, operation, err)`, which returns an `*OperationError` (or nil for a nil error). `s3.DeleteObjects` instead reports failures per key. `ConfigError` and `OperationError` unwrap to the underlying error. The following sentinel errors are defined in the core `aws` package:
 
 | Error               | Description             |
 | ------------------- | ----------------------- |
@@ -173,7 +173,7 @@ if err != nil {
 
 ## Testing
 
-All clients accept interfaces that can be mocked for testing:
+All clients accept interfaces that can be mocked for testing. In these pages, `awssdk` is an alias for `github.com/aws/aws-sdk-go-v2/aws`, and names such as `s3sdk` alias the SDK service packages:
 
 ```go
 type mockS3API struct {

@@ -157,10 +157,10 @@ sim := stringutil.JaroWinklerSimilarity("hello", "hallo", 0.1) // ~0.88
 import "github.com/alessiosavi/GoGPUtils/textnorm"
 
 // Search-optimized normalization
-normalized := textnorm.SearchPreset().Run("  Café, go!  ")
+normalized, err := textnorm.SearchPreset().Run("  Café, go!  ")
 
 // Canonical normalization
-clean := textnorm.CanonicalPreset().Run("  Hello, World!  ")
+clean, err := textnorm.CanonicalPreset().Run("  Hello, World!  ")
 ```
 
 ## Testing
@@ -177,10 +177,10 @@ Run with race detector:
 go test -race ./...
 ```
 
-Run benchmarks:
+Run benchmarks (filter them; see [Benchmarks](benchmarks.md)):
 
 ```bash
-go test -bench=. ./...
+make bench PKG=./sliceutil BENCH=Filter
 ```
 
 ## Contributing
@@ -189,7 +189,7 @@ Contributions are welcome! Please ensure:
 
 1. All new code has tests
 2. Tests pass with race detector enabled
-3. Code follows Go conventions (`gofmt`, `golint`)
+3. Code follows Go conventions (`gofmt`, `golangci-lint`)
 4. Public APIs are documented
 
 ## License

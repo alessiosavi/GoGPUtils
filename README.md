@@ -190,15 +190,17 @@ import "github.com/alessiosavi/GoGPUtils/textnorm"
 | `New()` | Creates an empty pipeline |
 | `SearchPreset(opts...)` | Search-oriented normalization |
 | `CanonicalPreset(opts...)` | Canonical normalization |
+| `MeaningPreset(opts...)` | Meaning-preserving normalization for fingerprints |
+| `HygienePreset(opts...)` | Byte hygiene without case folding or accent stripping |
 | `DBSafePreset(opts...)` | Persistence-safe normalization |
 | `WithWidthFold()` | Option that folds full-width characters |
 
 ### Example
 
 ```go
-textnorm.SearchPreset().Run("  Café, go!  ")
-textnorm.CanonicalPreset().Run("  Hello, World!  ")
-textnorm.DBSafePreset(textnorm.WithWidthFold()).Run("  Ｇｏ\x00  ")
+key, err := textnorm.SearchPreset().Run("  Café, go!  ")                         // "cafe go"
+text, err := textnorm.CanonicalPreset().Run("  Hello, World!  ")                  // "hello, world!"
+safe, err := textnorm.DBSafePreset(textnorm.WithWidthFold()).Run("  Ｇｏ\x00  ") // "Go"
 ```
 
 ---
@@ -574,10 +576,10 @@ Run with race detector:
 go test -race ./...
 ```
 
-Run benchmarks:
+Run benchmarks (filter them; see [Benchmarks](#benchmarks)):
 
 ```bash
-go test -bench=. ./...
+make bench PKG=./sliceutil BENCH=Filter
 ```
 
 ---
@@ -603,7 +605,7 @@ Contributions are welcome! Please ensure:
 
 1. All new code has tests
 2. Tests pass with race detector enabled
-3. Code follows Go conventions (`gofmt`, `golint`)
+3. Code follows Go conventions (`gofmt`, `golangci-lint`)
 4. Public APIs are documented
 
 ---

@@ -7,7 +7,7 @@ This document describes how to maintain and extend the two-layer agent discovery
 The system consists of two complementary layers:
 
 - **Layer 1 (Awareness)**: Static reference skill (`docs/superpowers/skills/gputils/SKILL.md`) that teaches agents GoGPUtils exists and maps common problems to packages.
-- **Layer 2 (Precision)**: Dynamic Graphify MCP server backed by `graphify-out/graph.json` that enables semantic queries for exact function signatures.
+- **Layer 2 (Precision)**: Dynamic Graphify MCP server backed by `graphify-out/graph.json` that enables semantic queries to locate declarations; read the source or `go doc` for exact signatures. The graph is not tracked in git; build it locally with `graphify update .`. Check `graphify --help` before using another build command: it lists which ones use an LLM.
 
 ## Configuration
 
@@ -31,7 +31,7 @@ The Graphify MCP server is configured in `.opencode/mcp.json`:
 
 ### Agent Context
 
-Add the following to `AGENTS.md` (or `.opencode/AGENTS.md`):
+Add the following to the consuming project's `AGENTS.md` (or `.opencode/AGENTS.md`):
 
 ```markdown
 ## GoGPUtils Agent Discovery
@@ -39,9 +39,9 @@ Add the following to `AGENTS.md` (or `.opencode/AGENTS.md`):
 When working on Go projects that import `github.com/alessiosavi/GoGPUtils`:
 
 1. **Load skill**: The `gputils-reference` skill provides awareness of available utilities.
-2. **Query MCP**: For exact function signatures, use the `gputils-graphify` MCP server:
+2. **Query MCP**: To locate functions, use the `gputils-graphify` MCP server, then read the source or `go doc` for the exact signature:
    - `query_graph`: "functions for filtering slices"
-   - `get_node`: "sliceutil_Filter" for exact signature
+   - `get_node`: "sliceutil_Filter" for its source location
    - `shortest_path`: "sliceutil_Filter" → "sliceutil_GroupBy" for composite flows
 
 **Configuration**: Ensure `.opencode/mcp.json` has the `gputils-graphify` server configured.
@@ -54,8 +54,8 @@ When an agent encounters a Go programming task:
 1. Skill triggers on Go task context (description matches "writing Go code...").
 2. Agent reads skill → learns GoGPUtils exists and sees quick-reference table.
 3. Agent uses quick-reference to identify likely package.
-4. Agent queries MCP server (`query_graph`) for exact function.
-5. Agent calls `get_node` or `shortest_path` for precise signature.
+4. Agent queries MCP server (`query_graph`) for the function.
+5. Agent calls `get_node` for its source location and reads the signature from the source or `go doc`.
 6. Agent generates code with correct import and usage.
 7. Integration test (`test_agent_discovery.sh`) can be run to verify the system state.
 
@@ -63,7 +63,7 @@ When an agent encounters a Go programming task:
 
 - [ ] **After adding new functions**: Update `SKILL.md` function tables (Key Functions by Package section).
 - [ ] **After adding new packages**: Update quick-reference table and add package section with key functions.
-- [ ] **After code changes**: Run `graphify . --update` (or equivalent incremental command) to refresh the knowledge graph.
+- [ ] **After code changes**: Run `graphify update .` to refresh the knowledge graph.
 - [ ] **Monthly**: Run `./test_agent_discovery.sh` to verify end-to-end health.
 - [ ] **Quarterly**: Review `graphify-out/GRAPH_REPORT.md` for graph health, god nodes, and community structure.
 
@@ -72,17 +72,17 @@ When an agent encounters a Go programming task:
 **Skill not loading**:
 
 - Check YAML frontmatter: must start with `---` and contain `name: gputils-reference` and `description:`.
-- Verify file is in `.opencode/skills/gputils/SKILL.md` (or global skills directory).
+- Verify that `docs/superpowers/skills/gputils/SKILL.md` was copied to `.opencode/skills/gputils/SKILL.md` (or the global skills directory).
 
 **MCP server not starting**:
 
-- Verify `graphify-out/graph.json` exists and is valid JSON (run `python3 -c "import json; json.load(open('graphify-out/graph.json'))"`).
+- Verify `graphify-out/graph.json` exists (build it with `graphify update .`) and is valid JSON (run `python3 -c "import json; json.load(open('graphify-out/graph.json'))"`).
 - Check that the `graphify.serve` module is available (`python3 -m graphify.serve --help`).
 - Ensure the path in `mcp.json` is correct (relative or absolute as required by your client).
 
 **Graph missing nodes or stale**:
 
-- Run `graphify . --update` (or full rebuild: `rm -rf graphify-out/ && graphify .`).
+- Run `graphify update .` (or full rebuild: `rm -rf graphify-out/ && graphify update .`).
 - Check `.graphify_incremental.json` mtime for freshness.
 - Verify core packages appear in `graph.json` node IDs (lowercase "package_symbol" or "package_filename_go" format).
 
@@ -100,13 +100,13 @@ When an agent encounters a Go programming task:
 
 1. **New utility package**: Add section to `SKILL.md` quick-reference and detailed function table. Rebuild graph.
 2. **New function in existing package**: Add to the relevant table in `SKILL.md`. Run incremental graph update.
-3. **Changing MCP tool names**: Update both the `mcp.json` tools list and any documentation in `AGENTS.md`.
-4. **Versioning**: The skill and graph are versioned with the repo; no separate versioning needed.
+3. **Changing MCP tool names**: Update the `mcp.json` tools list and the `AGENTS.md` snippet in this guide.
+4. **Versioning**: The skill is versioned with the repo. The graph is a local build artifact: rebuild it after switching revisions.
 
 ## Related Files
 
 - `docs/superpowers/skills/gputils/SKILL.md` — Layer 1 reference skill
-- `graphify-out/graph.json` — Knowledge graph (Layer 2)
+- `graphify-out/graph.json` — Knowledge graph (Layer 2; built locally, not tracked)
 - `.opencode/mcp.json` — MCP server configuration
 - `test_agent_discovery.sh` — Integration test
 - `docs/superpowers/plans/2026-07-16-agent-discovery-impl-plan.md` — Original implementation plan (local only, not tracked)

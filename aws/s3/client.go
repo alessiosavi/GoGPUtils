@@ -62,8 +62,9 @@ func WithUploaderConcurrency(n int) ClientOption {
 	}
 }
 
-// WithDownloaderConcurrency sets the number of concurrent download parts.
-// Default is 5.
+// WithDownloaderConcurrency sets the download manager's number of concurrent
+// parts. Default is 5. The current helpers download with a single request and
+// do not use the download manager, so this option has no effect on them.
 func WithDownloaderConcurrency(n int) ClientOption {
 	return func(o *clientOptions) {
 		o.downloaderConcurrency = n
