@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("<svg><math><script type=application/ld+json /></math></svg><script type=application/ld+json>\ufeff <![CDATA[[{\"@type\":\"Product\"}]]]></script>")

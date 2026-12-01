@@ -9,7 +9,7 @@ This page describes the structure, design patterns, and relationships between Go
 
 ## Package Overview
 
-GoGPUtils is organized into three layers: **Core utilities** (no external dependencies), **Text processing** (`stringutil` and `textnorm`, using `golang.org/x/text`, plus stdlib-only `minhash`), and **AWS SDK wrappers** (many external dependencies).
+GoGPUtils has three layers. **Core utilities** use the standard library. **Text and HTML processing** includes `stringutil` and `textnorm` with `golang.org/x/text`, `structdata` with `golang.org/x/net/html`, and `minhash` with the standard library. **AWS SDK wrappers** use the AWS SDK v2.
 
 ```mermaid
 graph TB
@@ -23,9 +23,10 @@ graph TB
         CA[cache]
     end
 
-    subgraph Text["Text Processing (+1 dep)"]
+    subgraph Text["Text and HTML Processing"]
         STR[stringutil]
         TN[textnorm]
+        SD[structdata]
         MH[minhash]
         SW[textnorm/stopwords]
     end
@@ -82,13 +83,14 @@ packages import only the Go standard library (excluding tests).
 `mathutil` declares its own `Number`, `Integer`, and `Float` constraints;
 `sliceutil` and `collection` use `cmp.Ordered` for ordered types.
 
-### Text Layer
+### Text and HTML Layer
 
 Non-standard-library imports are summarized below:
 
 ```
 stringutil → golang.org/x/text (Unicode normalization and accent removal)
 textnorm   → golang.org/x/text (Unicode normalization, case folding, and width folding)
+structdata → golang.org/x/net/html (HTML tokenization for JSON-LD extraction)
 ```
 
 `stringutil` and `textnorm` share one external dependency (`golang.org/x/text`).
@@ -256,6 +258,7 @@ Based on lines of code per function, these are the most complex areas:
 | -------- | ----------------------- | --------------------- |
 | Core (6) | 0                       | Standard library only |
 | stringutil, textnorm | 1 shared (`golang.org/x/text`) | Unicode text processing |
+| structdata | 1 (`golang.org/x/net/html`) | HTML tokenization for JSON-LD |
 | minhash | 0 | Deterministic near-duplicate detection |
 | textnorm/stopwords | 0              | Embedded word lists   |
 | aws/*    | 15 (`aws-sdk-go-v2/*`)  | AWS service clients   |
