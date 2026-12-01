@@ -8,8 +8,14 @@ import (
 
 // Control returns a [net.Dialer.Control] hook that checks each TCP or UDP
 // candidate address after resolution and before connecting. The optional
-// allow callback receives valid, zone-free, unmapped address-port pairs
-// refused by the address policy and may permit them.
+// allow callback receives a valid, zone-free, unmapped pre-connect candidate
+// refused by the address policy and may permit it. Allowing an unspecified
+// address can connect to the local host.
+//
+// A non-nil ControlContext suppresses Control. Call this hook inside
+// ControlContext before running any existing checks, as in ExampleControl.
+// On a custom dialer, call SetMultipathTCP(false) because the hook checks only
+// the initial Multipath TCP subflow.
 //
 // The hook runs for each new socket. A host with mixed records can still be
 // reached through an allowed address. For whole-host refusal, use [CheckHost]

@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"testing"
 
+	"github.com/alessiosavi/GoGPUtils/internal/benchkit"
 	"github.com/alessiosavi/GoGPUtils/netguard"
 )
 
@@ -35,6 +36,27 @@ func BenchmarkCheck(b *testing.B) {
 
 func BenchmarkCheckHost(b *testing.B) {
 	records := []netip.Addr{netip.MustParseAddr("::ffff:8.8.8.8"), netip.MustParseAddr("2606:4700::1111")}
+	benchmarkCheckHost(b, records)
+}
+
+func BenchmarkCheckHostSizes(b *testing.B) {
+	benchkit.Run(b, benchkit.Sizes, func(b *testing.B, n int) {
+		const prefixBytes = 4
+		prefix := netip.MustParseAddr("2606:4700::").As16()
+		suffixBytes := len(prefix) - prefixBytes
+		data := benchkit.Bytes(n * suffixBytes)
+		records := make([]netip.Addr, n)
+		for i := range records {
+			addr := prefix
+			copy(addr[prefixBytes:], data[i*suffixBytes:(i+1)*suffixBytes])
+			records[i] = netip.AddrFrom16(addr)
+		}
+		benchmarkCheckHost(b, records)
+	})
+}
+
+func benchmarkCheckHost(b *testing.B, records []netip.Addr) {
+	b.Helper()
 	r := resolverFunc(func(context.Context, string, string) ([]netip.Addr, error) {
 		return records, nil
 	})

@@ -107,6 +107,10 @@ func TestControlDialer(t *testing.T) {
 }
 
 func TestTransport(t *testing.T) {
+	original := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = original })
+	http.DefaultTransport = &http.Transport{MaxIdleConns: 7}
+
 	transport := netguard.Transport(nil)
 	if transport.Proxy != nil || transport.DialContext == nil || !transport.ForceAttemptHTTP2 ||
 		transport.MaxIdleConns != 100 || transport.IdleConnTimeout != 90*time.Second ||
@@ -116,6 +120,25 @@ func TestTransport(t *testing.T) {
 	}
 	if transport == netguard.Transport(nil) {
 		t.Error("Transport returned a shared instance")
+	}
+}
+
+func TestControlPassesPreConnectCandidate(t *testing.T) {
+	want := netip.MustParseAddrPort("0.0.0.0:443")
+	var candidates []netip.AddrPort
+	dialer := net.Dialer{Control: netguard.Control(func(candidate netip.AddrPort) bool {
+		candidates = append(candidates, candidate)
+		return false
+	})}
+	dialer.SetMultipathTCP(false)
+	conn, err := dialer.DialContext(t.Context(), "tcp4", want.String())
+	if conn != nil {
+		_ = conn.Close()
+		t.Error("dial connected after allow refused the candidate")
+	}
+	assertBlocked(t, err, "", want.Addr(), "unspecified")
+	if len(candidates) != 1 || candidates[0] != want {
+		t.Errorf("allow got %v, want [%v]", candidates, want)
 	}
 }
 

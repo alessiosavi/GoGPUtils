@@ -11,6 +11,8 @@ import (
 // ErrBlocked is the sentinel matched by every [BlockedError].
 var ErrBlocked = errors.New("netguard: blocked destination")
 
+var errNilContext = errors.New("netguard: nil context")
+
 // Reason describes why a destination was refused.
 type Reason string
 
@@ -74,12 +76,17 @@ type Resolver interface {
 //
 // The optional allow callback may permit an address refused by the address
 // policy. It receives only valid, zone-free, unmapped addresses. Lookup
-// errors wrap the resolver error.
+// errors wrap the resolver error. A resolver error that matches [ErrBlocked]
+// keeps that match and represents the resolver's own refusal. A nil ctx is an
+// error.
 //
 // Use CheckHost for early feedback and [Control] at dial time. A custom dial
 // function can instead dial exactly the addresses returned by CheckHost to
 // enforce whole-host refusal against its own resolver.
 func CheckHost(ctx context.Context, r Resolver, host string, allow func(netip.Addr) bool) ([]netip.Addr, error) {
+	if ctx == nil {
+		return nil, errNilContext
+	}
 	if host == "" {
 		return nil, &BlockedError{Reason: reasonEmptyHost}
 	}

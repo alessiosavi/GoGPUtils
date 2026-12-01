@@ -13,14 +13,10 @@ import (
 // checked, and keep-alive requests reuse sockets checked when they were opened.
 //
 // Setting Proxy moves the check to the proxy's address and leaves the target
-// unchecked. Replacing DialContext or setting DialTLSContext can bypass the
-// check.
+// unchecked. Replacing DialContext or setting DialTLSContext or DialTLS can
+// bypass the check.
 func Transport(allow func(netip.AddrPort) bool) *http.Transport {
-	dialer := &net.Dialer{
-		Timeout:   30 * time.Second,
-		KeepAlive: 30 * time.Second,
-		Control:   Control(allow),
-	}
+	dialer := newDialer(allow)
 	return &http.Transport{
 		DialContext:           dialer.DialContext,
 		ForceAttemptHTTP2:     true,
@@ -29,4 +25,14 @@ func Transport(allow func(netip.AddrPort) bool) *http.Transport {
 		TLSHandshakeTimeout:   10 * time.Second,
 		ExpectContinueTimeout: time.Second,
 	}
+}
+
+func newDialer(allow func(netip.AddrPort) bool) *net.Dialer {
+	dialer := &net.Dialer{
+		Timeout:   30 * time.Second,
+		KeepAlive: 30 * time.Second,
+		Control:   Control(allow),
+	}
+	dialer.SetMultipathTCP(false)
+	return dialer
 }

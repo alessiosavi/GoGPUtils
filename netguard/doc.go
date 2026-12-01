@@ -1,7 +1,7 @@
 // Package netguard checks destination addresses before connecting to URLs
 // supplied by callers. [Transport] builds a direct HTTP transport with
-// [Control] installed on its dialer. A new connection, including one opened
-// for a redirect, is checked after DNS resolution and before connecting.
+// [Control] installed on its dialer. The dialer checks each socket's address
+// candidate after DNS resolution and before connecting, including for redirects.
 // Keep-alive requests reuse sockets checked when they were opened.
 //
 // [Check] classifies an address. [CheckHost] checks every record in a lookup
@@ -23,5 +23,6 @@
 //
 // Callers own URL schemes and redirect policy. Setting Proxy on a guarded
 // transport checks the proxy address and leaves the target unchecked.
-// Replacing DialContext or setting DialTLSContext can bypass the guard.
+// Replacing DialContext or setting DialTLSContext or DialTLS can bypass the
+// guard.
 package netguard

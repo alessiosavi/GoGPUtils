@@ -30,12 +30,18 @@ client := &http.Client{
 `Transport` uses direct dialing and the standard default transport's HTTP/2,
 idle-connection and timeout settings. Setting `Proxy` moves the check to the
 proxy's address and leaves the target unchecked. Replacing `DialContext` or
-setting `DialTLSContext` can bypass the guard. URL schemes and redirect policy
-are caller decisions.
+setting `DialTLSContext` or `DialTLS` can bypass the guard. URL schemes and
+redirect policy are caller decisions.
 
 For a custom TCP or UDP dialer, install `Control(nil)` as its `Control` hook.
-A custom `allow(addr netip.AddrPort) bool` can permit a particular otherwise
-refused address and port.
+If the dialer has a `ControlContext` hook, Go uses it in place of `Control`.
+Call the guard inside `ControlContext` before invoking the existing hook, as
+shown in `ExampleControl`. Call `SetMultipathTCP(false)` on the dialer because
+the hook checks only the initial Multipath TCP subflow.
+
+A custom `allow(addr netip.AddrPort) bool` receives the pre-connect address
+and port and can permit a candidate the policy refused. Allowing an
+unspecified address can connect to the local host.
 
 ## Whole-host checks
 
@@ -57,7 +63,8 @@ or answers, and unsupported networks cannot be overridden.
 
 Refusals match `errors.Is(err, netguard.ErrBlocked)`. Use `errors.As` with
 `*netguard.BlockedError` to inspect `Host`, `Addr`, and `Reason`. Resolver
-failures wrap the resolver's error.
+failures wrap the resolver's error. If that error matches `ErrBlocked`, the
+match is preserved and represents the resolver's own refusal.
 
 ## Address policy
 

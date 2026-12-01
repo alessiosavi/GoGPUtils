@@ -1,6 +1,7 @@
 package netguard_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net"
@@ -53,12 +54,8 @@ func ExampleTransport() {
 func ExampleControl() {
 	// Use a synthetic prefix to stand in for the deployment's NAT64 prefix.
 	translation := netip.MustParsePrefix("2001:db9:64::/96")
-	control := netguard.Control(nil)
 	dialer := net.Dialer{
-		Control: func(network, address string, c syscall.RawConn) error {
-			if err := control(network, address, c); err != nil {
-				return err
-			}
+		ControlContext: func(_ context.Context, _, address string, _ syscall.RawConn) error {
 			target, err := netip.ParseAddrPort(address)
 			if err != nil {
 				return err
@@ -70,15 +67,30 @@ func ExampleControl() {
 			return nil
 		},
 	}
+	dialer.SetMultipathTCP(false)
+
+	// A non-nil ControlContext suppresses Control, so compose the hooks here.
+	control := netguard.Control(nil)
+	existingControl := dialer.ControlContext
+	dialer.ControlContext = func(ctx context.Context, network, address string, c syscall.RawConn) error {
+		if err := control(network, address, c); err != nil {
+			return err
+		}
+		return existingControl(ctx, network, address, c)
+	}
 
 	// Exercise the hook without opening a socket. DialContext calls this
 	// same hook with the resolved address before connecting.
-	err := dialer.Control("tcp6", "[2001:db9:64::808:808]:443", nil)
+	const fixture = "[2001:db9:64::808:808]:443"
+	fmt.Println("base policy allows fixture:", control("tcp6", fixture, nil) == nil)
+	ctx := context.Background()
+	err := dialer.ControlContext(ctx, "tcp6", fixture, nil)
 	fmt.Println("deployment translation prefix blocked:", errors.Is(err, netguard.ErrBlocked))
-	err = dialer.Control("tcp6", "[2606:4700::1111]:443", nil)
+	err = dialer.ControlContext(ctx, "tcp6", "[2606:4700::1111]:443", nil)
 	fmt.Println("public address allowed:", err == nil)
 
 	// Output:
+	// base policy allows fixture: true
 	// deployment translation prefix blocked: true
 	// public address allowed: true
 }

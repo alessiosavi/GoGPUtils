@@ -3,6 +3,7 @@ package netguard_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/netip"
 	"slices"
@@ -157,6 +158,7 @@ var _ netguard.Resolver = (*net.Resolver)(nil)
 
 func TestCheckHost(t *testing.T) {
 	lookupErr := errors.New("lookup failed")
+	resolverRefusal := fmt.Errorf("resolver refused lookup: %w", netguard.ErrBlocked)
 	tests := []struct {
 		name      string
 		host      string
@@ -172,6 +174,7 @@ func TestCheckHost(t *testing.T) {
 		{name: "empty", wantErr: "empty-host", allow: true},
 		{name: "empty answer", host: "empty.example", lookups: 1, wantErr: "no-address", allow: true},
 		{name: "lookup error", host: "error.example", lookupErr: lookupErr, lookups: 1, allow: true},
+		{name: "resolver refusal", host: "refused.example", lookupErr: resolverRefusal, lookups: 1, allow: true},
 		{name: "literal", host: "8.8.4.4", want: []string{"8.8.4.4"}, allow: true},
 		{name: "mapped literal", host: "::ffff:8.8.8.8", want: []string{"8.8.8.8"}, allow: true},
 		{name: "zone literal", host: "fe80::1%eth0", wantErr: "zone", wantAddr: "fe80::1%eth0", allow: true},
@@ -218,8 +221,11 @@ func TestCheckHost(t *testing.T) {
 				t.Errorf("got %d lookups and allow calls %v, want %d lookups and allow calls %v", lookups, calls, tt.lookups, tt.calls)
 			}
 			if tt.lookupErr != nil {
-				if !errors.Is(errors.Unwrap(err), tt.lookupErr) || errors.Is(err, netguard.ErrBlocked) {
-					t.Errorf("got %v, want wrapped lookup error", err)
+				if !errors.Is(errors.Unwrap(err), tt.lookupErr) || !errors.Is(err, tt.lookupErr) {
+					t.Errorf("got %v, want error wrapping %v", err, tt.lookupErr)
+				}
+				if errors.Is(err, netguard.ErrBlocked) != errors.Is(tt.lookupErr, netguard.ErrBlocked) {
+					t.Errorf("got %v, want the same ErrBlocked match as %v", err, tt.lookupErr)
 				}
 				return
 			}
@@ -229,6 +235,18 @@ func TestCheckHost(t *testing.T) {
 			}
 			assertBlocked(t, err, tt.host, wantAddr, tt.wantErr)
 		})
+	}
+}
+
+func TestCheckHostDefaultResolver(t *testing.T) {
+	addrs, err := netguard.CheckHost(t.Context(), nil, "localhost", nil)
+	if addrs != nil {
+		t.Errorf("CheckHost returned %v, want no addresses", addrs)
+	}
+	var blocked *netguard.BlockedError
+	if !errors.Is(err, netguard.ErrBlocked) || !errors.As(err, &blocked) ||
+		blocked.Host != "localhost" || blocked.Reason != "loopback" || !blocked.Addr.IsLoopback() {
+		t.Errorf("CheckHost returned %v, want a refusal of a localhost loopback address", err)
 	}
 }
 
@@ -262,4 +280,13 @@ func parseAddrs(values []string) []netip.Addr {
 		}
 	}
 	return addrs
+}
+
+func TestCheckHostNilContext(t *testing.T) {
+	var nilCtx context.Context
+	for _, host := range []string{"localhost", "8.8.8.8"} {
+		if _, err := netguard.CheckHost(nilCtx, nil, host, nil); err == nil || errors.Is(err, netguard.ErrBlocked) {
+			t.Errorf("CheckHost(nil, %q) error = %v, want a non-blocked error", host, err)
+		}
+	}
 }
