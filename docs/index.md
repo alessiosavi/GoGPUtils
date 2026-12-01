@@ -47,6 +47,7 @@ graph TB
         CA[cache]
         RET[retry]
         NG[netguard]
+        RE[redact]
     end
 
     subgraph Text[Text and HTML Processing]
@@ -110,6 +111,7 @@ graph LR
 | [`textnorm`](packages/textnorm.md)     | Deterministic text normalization pipelines                           | `golang.org/x/text`       |
 | [`structdata`](packages/structdata.md) | Lossless JSON-LD extraction from HTML                                | `golang.org/x/net/html`   |
 | [`netguard`](packages/netguard.md) | Dial-time address checks for untrusted URLs | None |
+| [`redact`](packages/redact.md) | Credential redaction for config dumps, URLs, and PostgreSQL connection strings | None |
 | [`minhash`](packages/minhash.md) | Deterministic MinHash and LSH for near-duplicate text | None |
 | [`mathutil`](packages/mathutil.md)     | Mathematical and statistical operations                              | None                      |
 | [`fileutil`](packages/fileutil.md)     | File system operations with proper error handling                    | None                      |

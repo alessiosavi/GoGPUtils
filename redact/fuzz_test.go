@@ -1,0 +1,116 @@
+package redact_test
+
+import (
+	"fmt"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/alessiosavi/GoGPUtils/redact"
+)
+
+func FuzzURL(f *testing.F) {
+	cases := []struct {
+		template string
+		want     string
+		encode   bool
+	}{
+		{"https://a%%6cice:%s@example.test/a%%2fb?mode=keep#anchor", "https://a%6cice:REDACTED@example.test/a%2fb?mode=keep#anchor", true},
+		{"//%s@example.test/p?keep=a+b", "//REDACTED@example.test/p?keep=a+b", false},
+		{"/p?keep=%%2b;%%70assword=%s&&k=a=b", "/p?keep=%2b;%70assword=REDACTED&&k=a=b", true},
+		{"/p?key=%s;keep=1#key=public", "/p?key=REDACTED;keep=1#key=public", false},
+		{"/p?keep=one#keep=two&token=%s", "/p?keep=one#keep=two&token=REDACTED", true},
+		{"data:%s", "data:REDACTED", false},
+	}
+	for i := range cases {
+		f.Add(i, []byte{byte(i), 0x80})
+	}
+	f.Add(0, []byte("https://a:%xx@[::1"))
+	f.Add(1, []byte("/a#%xx=fixture"))
+	f.Add(2, []byte{})
+	f.Fuzz(func(t *testing.T, index int, data []byte) {
+		_ = redact.URL(string(data)) // Arbitrary bytes must not panic.
+		test := cases[uint(index)%uint(len(cases))]
+		secret := fuzzSecret(data)
+		value := secret
+		if test.encode {
+			value = escapeFuzzSecret(secret)
+		}
+		got := redact.URL(fmt.Sprintf(test.template, value))
+		assertFixtureRemoved(t, got, secret)
+		if got != test.want {
+			t.Errorf("URL = %q, want %q", got, test.want)
+		}
+	})
+}
+
+func FuzzDSN(f *testing.F) {
+	cases := []struct {
+		template string
+		want     string
+	}{
+		{"host=db password=%s dbname=app", "host=db password=REDACTED dbname=app"},
+		{"host=db password='before\\' %s' port=5432", "host=db password=REDACTED port=5432"},
+		{"host=db password=%s;dbname=discard port=5432", "host=db password=REDACTED port=5432"},
+		{"host= password=%s dbname=app", "host= REDACTED dbname=app"},
+		{"host=pass\\=%s dbname=app", "host=REDACTED dbname=app"},
+		{"host='user:%s@db' dbname=app", "host=REDACTED dbname=app"},
+		{"application_name=\"probe password=%s\" dbname=app", "application_name=\"probe password=REDACTED dbname=app"},
+		{"postgres://a:%s@db.example/app?mode=keep", "postgres://a:REDACTED@db.example/app?mode=keep"},
+	}
+	for i := range cases {
+		f.Add(i, []byte{byte(i), 0x80})
+	}
+	f.Add(0, []byte("host=db pass='\\"))
+	f.Add(1, []byte("localhost = "))
+	f.Add(2, []byte{})
+	f.Fuzz(func(t *testing.T, index int, data []byte) {
+		_ = redact.DSN(string(data)) // Arbitrary bytes must not panic.
+		test := cases[uint(index)%uint(len(cases))]
+		secret := fuzzSecret(data)
+		got := redact.DSN(fmt.Sprintf(test.template, secret))
+		assertFixtureRemoved(t, got, secret)
+		if got != test.want {
+			t.Errorf("DSN = %q, want %q", got, test.want)
+		}
+	})
+}
+
+func fuzzSecret(data []byte) string {
+	const alphabet = "JQVWXZ"
+	if len(data) == 0 {
+		data = []byte{0}
+	}
+	var result [24]byte
+	for i := range result {
+		result[i] = alphabet[int(data[i%len(data)])%len(alphabet)]
+	}
+	return string(result[:])
+}
+
+func escapeFuzzSecret(secret string) string {
+	const hex = "0123456789ABCDEF"
+	var out strings.Builder
+	out.Grow(3 * len(secret))
+	for i := range len(secret) {
+		c := secret[i]
+		out.WriteByte('%')
+		out.WriteByte(hex[c>>4])
+		out.WriteByte(hex[c&15])
+	}
+	return out.String()
+}
+
+func assertFixtureRemoved(t *testing.T, got, secret string) {
+	t.Helper()
+	if strings.Contains(got, secret) {
+		t.Fatal("fixture survived in raw output")
+	}
+	decoded, err := url.QueryUnescape(got)
+	if err != nil {
+		t.Fatalf("template output failed URL decoding: %v", err)
+	}
+	if strings.Contains(decoded, secret) {
+		t.Fatal("fixture survived after URL decoding")
+	}
+}

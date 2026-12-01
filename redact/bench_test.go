@@ -1,0 +1,140 @@
+package redact_test
+
+import (
+	"fmt"
+	"io"
+	"testing"
+
+	"github.com/alessiosavi/GoGPUtils/internal/benchkit"
+	"github.com/alessiosavi/GoGPUtils/redact"
+)
+
+const benchAlphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
+
+func BenchmarkNewSecret(b *testing.B) {
+	value := benchkit.Strings(1, benchkit.Sizes[0], benchAlphabet)[0]
+	b.ReportAllocs()
+	for b.Loop() {
+		redact.NewSecret(value)
+	}
+}
+
+func BenchmarkSecret_Reveal(b *testing.B) {
+	secret := benchmarkSecret()
+	b.ReportAllocs()
+	for b.Loop() {
+		secret.Reveal()
+	}
+}
+
+func BenchmarkSecret_IsZero(b *testing.B) {
+	secret := benchmarkSecret()
+	b.ReportAllocs()
+	for b.Loop() {
+		secret.IsZero()
+	}
+}
+
+func BenchmarkSecret_Equal(b *testing.B) {
+	value := benchkit.Strings(1, benchkit.Sizes[0], benchAlphabet)[0]
+	left, right := redact.NewSecret(value), redact.NewSecret(value)
+	b.ReportAllocs()
+	for b.Loop() {
+		left.Equal(right)
+	}
+}
+
+func BenchmarkSecret_Format(b *testing.B) {
+	secret := benchmarkSecret()
+	b.ReportAllocs()
+	for b.Loop() {
+		_, _ = fmt.Fprint(io.Discard, secret)
+	}
+}
+
+func BenchmarkSecret_LogValue(b *testing.B) {
+	secret := benchmarkSecret()
+	b.ReportAllocs()
+	for b.Loop() {
+		secret.LogValue()
+	}
+}
+
+func BenchmarkSecret_MarshalText(b *testing.B) {
+	secret := benchmarkSecret()
+	b.ReportAllocs()
+	for b.Loop() {
+		_, _ = secret.MarshalText()
+	}
+}
+
+func BenchmarkSecret_UnmarshalText(b *testing.B) {
+	value := []byte(benchkit.Strings(1, benchkit.Sizes[0], benchAlphabet)[0])
+	var secret redact.Secret
+	b.ReportAllocs()
+	for b.Loop() {
+		if err := secret.UnmarshalText(value); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkIsSecretKey(b *testing.B) {
+	prefix := benchkit.Strings(1, benchkit.Sizes[0], benchAlphabet)[0]
+	b.Run("case=credential", func(b *testing.B) {
+		key := prefix + "AccessToken"
+		b.ReportAllocs()
+		for b.Loop() {
+			redact.IsSecretKey(key)
+		}
+	})
+	b.Run("case=public", func(b *testing.B) {
+		key := prefix + "_max_tokens"
+		b.ReportAllocs()
+		for b.Loop() {
+			redact.IsSecretKey(key)
+		}
+	})
+}
+
+func BenchmarkURL(b *testing.B) {
+	value := benchkit.Strings(1, benchkit.Sizes[0], benchAlphabet)[0]
+	for _, test := range []struct {
+		name string
+		raw  string
+	}{
+		{"case=credential", "https://app:" + value + "@example.test/path?keep=1&token=" + value},
+		{"case=public", "https://example.test/path?keep=1&request=" + value},
+	} {
+		b.Run(test.name, func(b *testing.B) {
+			b.SetBytes(int64(len(test.raw)))
+			b.ReportAllocs()
+			for b.Loop() {
+				redact.URL(test.raw)
+			}
+		})
+	}
+}
+
+func BenchmarkDSN(b *testing.B) {
+	value := benchkit.Strings(1, benchkit.Sizes[0], benchAlphabet)[0]
+	for _, test := range []struct {
+		name string
+		raw  string
+	}{
+		{"case=keyword-value", "host=db.example password='" + value + "' dbname=app"},
+		{"case=url", "postgres://app:" + value + "@db.example/app?sslmode=require"},
+	} {
+		b.Run(test.name, func(b *testing.B) {
+			b.SetBytes(int64(len(test.raw)))
+			b.ReportAllocs()
+			for b.Loop() {
+				redact.DSN(test.raw)
+			}
+		})
+	}
+}
+
+func benchmarkSecret() redact.Secret {
+	return redact.NewSecret(benchkit.Strings(1, benchkit.Sizes[0], benchAlphabet)[0])
+}

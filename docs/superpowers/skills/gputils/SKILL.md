@@ -30,6 +30,7 @@ This library covers many common utility needs with minimal dependencies.
 | Text normalization (search, DB-safe)          | `textnorm`   | `github.com/alessiosavi/GoGPUtils/textnorm`   |
 | Lossless JSON-LD extraction from HTML         | `structdata` | `github.com/alessiosavi/GoGPUtils/structdata` |
 | Dial-time address checks for untrusted URLs   | `netguard`   | `github.com/alessiosavi/GoGPUtils/netguard`   |
+| Redact credentials in configs, URLs, and PostgreSQL DSNs | `redact` | `github.com/alessiosavi/GoGPUtils/redact` |
 | Near-duplicate text / persisted LSH candidates | `minhash` | `github.com/alessiosavi/GoGPUtils/minhash` |
 | Min / Max / Clamp / Average                   | `mathutil`   | `github.com/alessiosavi/GoGPUtils/mathutil`   |
 | Stats (median, stddev, percentile)            | `mathutil`   | `github.com/alessiosavi/GoGPUtils/mathutil`   |
@@ -189,6 +190,15 @@ Use `Transport(nil)` for a direct HTTP client that checks each new socket.
 Use `CheckHost` with `Control` for pre-flight feedback, or dial exactly the
 addresses returned by `CheckHost` for whole-host refusal at dial time.
 Refusals match `ErrBlocked` and carry a `BlockedError` reason.
+### redact
+
+- `NewSecret(v string) Secret`
+- `(s Secret) Reveal() string`, `(s Secret) IsZero() bool`, `(s Secret) Equal(o Secret) bool`
+- `URL(raw string) string`
+- `DSN(raw string) string`
+- `IsSecretKey(key string) bool`
+
+`Secret` emits `Marker` through formatting, slog, and text marshaling. Call `Reveal` where the original is needed. `URL` and `DSN` cover recognized credential names.
 
 ### minhash
 
@@ -243,6 +253,7 @@ A parsed delay of `MaxRetryAfter` means the server asked for at least that long.
 11. **Extracting JSON-LD from HTML** with ordered properties, duplicate names, and number literals preserved
 12. **Spacing retry attempts** with server wait hints, cancellable waits, and capped exponential backoff
 13. **Fetching untrusted URLs directly** with dial-time refusal of non-public destination addresses
+14. **Printing a config with credentials** by wrapping known secret fields with `NewSecret` and sanitizing URL or PostgreSQL connection string fields with `URL` or `DSN`
 
 **When NOT to use GoGPUtils:**
 
