@@ -24,6 +24,7 @@ Most of these packages use only the standard library; `stringutil` also uses `go
 | [cache](cache.md)           | In-memory cache                    | SIEVE eviction, TTL, GetOrLoad, OnEvict, Stats, iteration             |
 | [retry](retry.md)           | Retry primitives                   | Retry-After parsing, cancellable waits, exponential backoff           |
 | [netguard](netguard.md)     | Dial-time address checks           | IP classification, whole-host DNS checks, direct HTTP transport       |
+| [redact](redact.md)         | Structured credential redaction    | Secret values, URL references, PostgreSQL connection strings         |
 
 ## Text and HTML Processing
 
@@ -73,6 +74,7 @@ graph TB
         CA[cache]
         RET[retry]
         NG[netguard]
+        RE[redact]
     end
 
     subgraph Text["Text and HTML Processing"]

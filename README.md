@@ -35,6 +35,7 @@ Requires Go 1.27.1 or later.
 | [`stringutil`](#stringutil) | String manipulation and similarity algorithms |
 | [`textnorm`](#textnorm) | Deterministic text normalization pipelines |
 | [`structdata`](docs/packages/structdata.md) | Lossless JSON-LD extraction from HTML |
+| [`redact`](docs/packages/redact.md) | Credential redaction for config dumps, URLs, and PostgreSQL connection strings |
 | [`minhash`](#minhash) | Deterministic MinHash and LSH for near-duplicate text |
 | [`mathutil`](#mathutil) | Mathematical and statistical operations |
 | [`fileutil`](#fileutil) | File system operations with proper error handling |
