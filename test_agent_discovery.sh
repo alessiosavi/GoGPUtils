@@ -49,9 +49,7 @@ packages = set()
 for node in nodes:
     source = node.get('source_file')
     if isinstance(source, str) and source:
-        parts = os.path.relpath(source).split(os.sep, 1)
-        if len(parts) == 2:
-            packages.add(parts[0])
+        packages.add(os.path.dirname(os.path.relpath(source)))
 
 required = [
     'sliceutil', 'stringutil', 'mathutil', 'fileutil', 'cryptoutil', 'randutil',
