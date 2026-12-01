@@ -13,7 +13,9 @@ import (
 func TestParseRetryAfter(t *testing.T) {
 	now := time.Date(1994, time.November, 6, 8, 49, 35, 0, time.UTC)
 	const limit = 365 * 24 * time.Hour
+	const rfc850 = "Monday, 02-Jan-06 15:04:05 GMT"
 	long := strings.Repeat("9", 400)
+	cutoff := now.AddDate(50, 0, 0)
 	seconds := func(d time.Duration) string { return strconv.FormatInt(int64(d/time.Second), 10) }
 	tests := []struct {
 		name  string
@@ -23,6 +25,8 @@ func TestParseRetryAfter(t *testing.T) {
 	}{
 		{"zero", "0", 0, true},
 		{"space and tab", " \t0005\t ", 5 * time.Second, true},
+		{"leading zero decimal", "010", 10 * time.Second, true},
+		{"leading zero with eight", "08", 8 * time.Second, true},
 		{"long leading zeros", strings.Repeat("0", 400) + "7", 7 * time.Second, true},
 		{"minus one second from limit", seconds(limit - time.Second), limit - time.Second, true},
 		{"limit", seconds(limit), limit, true},
@@ -42,6 +46,15 @@ func TestParseRetryAfter(t *testing.T) {
 		{"HTTP date", " \tSun, 06 Nov 1994 08:49:37 GMT\t", 2 * time.Second, true},
 		{"RFC 850 date", "Sunday, 06-Nov-94 08:49:37 GMT", 2 * time.Second, true},
 		{"asctime date", "Sun Nov  6 08:49:37 1994", 2 * time.Second, true},
+		{"RFC 850 past century", "Monday, 01-Jan-68 00:00:00 GMT", 0, true},
+		{"RFC 850 exactly fifty years ahead", cutoff.Format(rfc850), limit, true},
+		{"RFC 850 over fifty years ahead", cutoff.Add(time.Second).AddDate(-100, 0, 0).Format(rfc850), 0, true},
+		{"RFC 850 weekday from wrong century", cutoff.Add(time.Second).Format(rfc850), 0, false},
+		{"RFC 850 non-GMT zone", "Sunday, 06-Nov-94 08:49:37 PST", 0, false},
+		{"fractional HTTP date", "Sun, 06 Nov 1994 08:49:37.5 GMT", 0, false},
+		{"incorrect weekday", "Mon, 06 Nov 1994 08:49:37 GMT", 0, false},
+		{"zero-padded asctime day", "Sun Nov 06 08:49:37 1994", 0, false},
+		{"leap second", "Sat, 31 Dec 2016 23:59:60 GMT", 0, false},
 		{"past date", now.Add(-time.Second).Format(http.TimeFormat), 0, true},
 		{"current date", now.Format(http.TimeFormat), 0, true},
 		{"date past limit", now.Add(limit + time.Second).Format(http.TimeFormat), limit, true},
@@ -54,5 +67,18 @@ func TestParseRetryAfter(t *testing.T) {
 				t.Errorf("ParseRetryAfter(%q) = (%v, %t), want (%v, %t)", tt.value, got, ok, tt.want, tt.ok)
 			}
 		})
+	}
+}
+
+func TestParseRetryAfterLongInvalidValueAllocations(t *testing.T) {
+	value := strings.Repeat("9", 1<<20) + "x"
+	now := time.Time{}
+	allocations := testing.AllocsPerRun(10, func() {
+		if got, ok := retry.ParseRetryAfter(value, now); got != 0 || ok {
+			t.Fatalf("ParseRetryAfter with invalid suffix = (%v, %t), want (0, false)", got, ok)
+		}
+	})
+	if allocations != 0 {
+		t.Errorf("ParseRetryAfter with invalid suffix allocated %v times per run, want zero", allocations)
 	}
 }

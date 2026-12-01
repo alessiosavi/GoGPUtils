@@ -16,8 +16,12 @@ import "github.com/alessiosavi/GoGPUtils/retry"
 
 ## Server wait hints
 
-`ParseRetryAfter(v, now)` accepts ASCII digits as seconds or an HTTP date in any
-format accepted by `http.ParseTime`. It trims surrounding ASCII spaces and tabs.
+`ParseRetryAfter(v, now)` trims surrounding ASCII spaces and tabs. It accepts
+ASCII digits of any length as decimal seconds. HTTP dates must match IMF-fixdate,
+RFC 850 with GMT, or asctime exactly. An RFC 850 date more than 50 years in the
+future is taken as 100 years earlier. Leap seconds (`:60`) and date candidates
+longer than 40 bytes are invalid.
+
 Invalid values return `(0, false)`. A date at or before `now` returns `(0, true)`.
 `MaxRetryAfter` is 365 days. A result at that limit means the server asked for
 at least that long.
