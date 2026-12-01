@@ -30,7 +30,7 @@ graph TB
         SW[textnorm/stopwords]
     end
 
-    subgraph AWS["AWS SDK v2 (+15 deps)"]
+    subgraph AWS["AWS SDK v2"]
         S3[aws/s3]
         DDB[aws/dynamodb]
         SQS[aws/sqs]
@@ -140,28 +140,31 @@ Functions return new values. The original is never modified unless explicitly na
 // Returns NEW slice
 filtered := sliceutil.Filter(original, predicate)
 
-// Modifies IN PLACE (explicitly named)
-sliceutil.FilterInPlace(&original, predicate)
+// Reuses the input's backing array (explicitly named); keep the returned slice
+original = sliceutil.FilterInPlace(original, predicate)
 ```
 
 ### 2. Error Wrapping
 
-Instead of returning raw errors, AWS packages wrap them:
+AWS service packages return a package sentinel for failures they recognize (such as
+`s3.ErrObjectNotFound`) and wrap other SDK errors with the service and operation names:
 
 ```go
-// aws/errors.go provides consistent wrapping
-func WrapError(err error, msg string) error {
-    if err == nil { return nil }
-    return fmt.Errorf("%s: %w", msg, err)
-}
+// aws/errors.go
+func WrapError(service, operation string, err error) error
 
-// Usage in every AWS service
+// In a service package
 if err != nil {
-    return errors.WrapError(err, "failed to put object")
+    if isNotFoundError(err) {
+        return nil, ErrObjectNotFound
+    }
+
+    return nil, aws.WrapError(serviceName, "GetObject", err)
 }
 ```
 
-This gives you error chains like: `failed to put object: operation error S3: PutObject, ...`
+`WrapError` returns an `*aws.OperationError`, which unwraps to the SDK error. Its message
+looks like: `aws s3: GetObject failed: operation error S3: GetObject, ...`
 
 ### 3. Option Pattern (AWS)
 
@@ -181,11 +184,12 @@ Text normalization uses immutable pipelines:
 
 ```go
 pipeline := textnorm.New().
-    Then(textnorm.RemoveAccents).
-    Then(textnorm.FoldCase).
-    Then(textnorm.CollapseWhitespace)
+    SanitizeUTF8().
+    RemoveAccents().
+    FoldCase().
+    CollapseWhitespace()
 
-result := pipeline.Run(input)  // input is unchanged
+result, err := pipeline.Run(input) // input is unchanged
 ```
 
 ## Testing Patterns
@@ -218,44 +222,46 @@ func TestSum(t *testing.T) {
 
 ### AWS Integration Tests
 
-AWS packages test against LocalStack (a local AWS emulator):
+AWS packages have integration tests behind the `integration` build tag. They run against
+LocalStack (a local AWS emulator) and skip when it is unreachable:
 
 ```go
-func TestS3PutAndGet(t *testing.T) {
-    ctx := context.Background()
-    client := setupTest(t)  // Creates LocalStack container
+func TestPutObject(t *testing.T) {
+    tc := setupTest(t) // skips without LocalStack; creates a client and a bucket
+    ctx := testContext(t)
 
-    bucket := "test-bucket"
-    err := client.CreateBucket(ctx, bucket)
-    require.NoError(t, err)
+    if err := tc.client.PutObject(ctx, tc.bucket, "key", []byte("hello")); err != nil {
+        t.Fatalf("PutObject failed: %v", err)
+    }
 
-    err = client.PutObject(ctx, bucket, "key", []byte("hello"))
-    require.NoError(t, err)
-
-    data, err := client.GetObject(ctx, bucket, "key")
-    require.NoError(t, err)
-    assert.Equal(t, "hello", string(data))
+    got, err := tc.client.GetObject(ctx, tc.bucket, "key")
+    if err != nil {
+        t.Fatalf("GetObject failed: %v", err)
+    }
+    if string(got) != "hello" {
+        t.Errorf("GetObject = %q, want %q", got, "hello")
+    }
 }
 ```
 
 ## Complexity Hotspots
 
-Based on lines of code per function, these are the most complex areas:
+These are the most complex areas:
 
 | Package                    | Complexity Driver                                               |
 | -------------------------- | --------------------------------------------------------------- |
-| `stringutil/similarity.go` | 7 similarity algorithms (Levenshtein, Jaro-Winkler, Dice, etc.) |
-| `sliceutil/sliceutil.go`   | 59 generic functions with type constraints                      |
+| `stringutil/similarity.go` | Similarity algorithms (Levenshtein, Jaro-Winkler, Dice, etc.)   |
+| `sliceutil/sliceutil.go`   | Many generic functions with type constraints                    |
 | `collection/bst.go`        | BST implementation with recursive operations                    |
-| `aws/dynamodb`             | Query/scan builder with many option combinations                |
+| `aws/dynamodb`             | Query/scan options, pagination and batch operations             |
 | `aws/s3`                   | Object operations with multipart upload support                 |
 
 ## External Dependencies
 
 | Package  | External Dependencies   | Why                   |
 | -------- | ----------------------- | --------------------- |
-| Core (6) | 0                       | Standard library only |
+| Core (7) | 0                       | Standard library only |
 | stringutil, textnorm | 1 shared (`golang.org/x/text`) | Unicode text processing |
 | minhash | 0 | Deterministic near-duplicate detection |
 | textnorm/stopwords | 0              | Embedded word lists   |
-| aws/*    | 15 (`aws-sdk-go-v2/*`)  | AWS service clients   |
+| aws/*    | `aws-sdk-go-v2/*` and `smithy-go` | AWS service clients |

@@ -7,7 +7,7 @@ This document describes how to maintain and extend the two-layer agent discovery
 The system consists of two complementary layers:
 
 - **Layer 1 (Awareness)**: Static reference skill (`docs/superpowers/skills/gputils/SKILL.md`) that teaches agents GoGPUtils exists and maps common problems to packages.
-- **Layer 2 (Precision)**: Dynamic Graphify MCP server backed by `graphify-out/graph.json` that enables semantic queries for exact function signatures.
+- **Layer 2 (Precision)**: Dynamic Graphify MCP server backed by `graphify-out/graph.json` that enables semantic queries for exact function signatures. The graph is not tracked in git; build it locally with `graphify .`.
 
 ## Configuration
 
@@ -31,7 +31,7 @@ The Graphify MCP server is configured in `.opencode/mcp.json`:
 
 ### Agent Context
 
-Add the following to `AGENTS.md` (or `.opencode/AGENTS.md`):
+Add the following to the consuming project's `AGENTS.md` (or `.opencode/AGENTS.md`):
 
 ```markdown
 ## GoGPUtils Agent Discovery
@@ -72,11 +72,11 @@ When an agent encounters a Go programming task:
 **Skill not loading**:
 
 - Check YAML frontmatter: must start with `---` and contain `name: gputils-reference` and `description:`.
-- Verify file is in `.opencode/skills/gputils/SKILL.md` (or global skills directory).
+- Verify that `docs/superpowers/skills/gputils/SKILL.md` was copied to `.opencode/skills/gputils/SKILL.md` (or the global skills directory).
 
 **MCP server not starting**:
 
-- Verify `graphify-out/graph.json` exists and is valid JSON (run `python3 -c "import json; json.load(open('graphify-out/graph.json'))"`).
+- Verify `graphify-out/graph.json` exists (build it with `graphify .`) and is valid JSON (run `python3 -c "import json; json.load(open('graphify-out/graph.json'))"`).
 - Check that the `graphify.serve` module is available (`python3 -m graphify.serve --help`).
 - Ensure the path in `mcp.json` is correct (relative or absolute as required by your client).
 
@@ -100,13 +100,13 @@ When an agent encounters a Go programming task:
 
 1. **New utility package**: Add section to `SKILL.md` quick-reference and detailed function table. Rebuild graph.
 2. **New function in existing package**: Add to the relevant table in `SKILL.md`. Run incremental graph update.
-3. **Changing MCP tool names**: Update both the `mcp.json` tools list and any documentation in `AGENTS.md`.
-4. **Versioning**: The skill and graph are versioned with the repo; no separate versioning needed.
+3. **Changing MCP tool names**: Update the `mcp.json` tools list and the `AGENTS.md` snippet in this guide.
+4. **Versioning**: The skill is versioned with the repo. The graph is a local build artifact: rebuild it after switching revisions.
 
 ## Related Files
 
 - `docs/superpowers/skills/gputils/SKILL.md` — Layer 1 reference skill
-- `graphify-out/graph.json` — Knowledge graph (Layer 2)
+- `graphify-out/graph.json` — Knowledge graph (Layer 2; built locally, not tracked)
 - `.opencode/mcp.json` — MCP server configuration
 - `test_agent_discovery.sh` — Integration test
 - `docs/superpowers/plans/2026-07-16-agent-discovery-impl-plan.md` — Original implementation plan (local only, not tracked)

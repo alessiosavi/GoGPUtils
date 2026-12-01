@@ -323,7 +323,7 @@ type mockSecretsManagerAPI struct {
 
 func (m *mockSecretsManagerAPI) GetSecretValue(ctx context.Context, params *smsdk.GetSecretValueInput, optFns ...func(*smsdk.Options)) (*smsdk.GetSecretValueOutput, error) {
     return &smsdk.GetSecretValueOutput{
-        SecretString: aws.String(`{"host":"localhost","port":5432}`),
+        SecretString: awssdk.String(`{"host":"localhost","port":5432}`),
     }, nil
 }
 

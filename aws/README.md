@@ -129,10 +129,10 @@ err := client.GetItem(ctx, "users", dynamodb.Key{"pk": "user-123"}, &result)
 
 // Query items
 keyExpr := expression.Key("pk").Equal(expression.Value("user-123"))
-result, err := client.Query(ctx, "users", keyExpr)
+queryResult, err := client.Query(ctx, "users", keyExpr)
 
 var users []User
-err = result.Unmarshal(&users)
+err = queryResult.Unmarshal(&users)
 
 // Batch operations
 items := []any{user1, user2, user3}
@@ -310,7 +310,7 @@ s3Client, err := s3.NewClient(cfg,
 
 ## Error Handling
 
-All errors are wrapped with context:
+Known failures are returned as package sentinels; other SDK errors are wrapped with the service and operation:
 
 ```go
 data, err := client.GetObject(ctx, "bucket", "key")

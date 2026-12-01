@@ -91,7 +91,7 @@ msgID, err := client.SendMessage(ctx, queueURL, "Hello World",
 
 // With attributes
 attrs := map[string]types.MessageAttributeValue{
-    "Author": {DataType: aws.String("String"), StringValue: aws.String("John")},
+    "Author": {DataType: awssdk.String("String"), StringValue: awssdk.String("John")},
 }
 msgID, err := client.SendMessage(ctx, queueURL, "Hello World",
     sqs.WithMessageAttributes(attrs),
@@ -292,9 +292,9 @@ func (m *mockSQSAPI) ReceiveMessage(ctx context.Context, params *sqssdk.ReceiveM
     return &sqssdk.ReceiveMessageOutput{
         Messages: []types.Message{
             {
-                MessageId:     aws.String("msg-1"),
-                Body:          aws.String("Hello World"),
-                ReceiptHandle: aws.String("receipt-1"),
+                MessageId:     awssdk.String("msg-1"),
+                Body:          awssdk.String("Hello World"),
+                ReceiptHandle: awssdk.String("receipt-1"),
             },
         },
     }, nil

@@ -10,10 +10,10 @@ The `aws/dynamodb` package provides helpers for Amazon DynamoDB operations, incl
 
 ## Features
 
-- Item operations: Get, Put, Delete, Update with automatic marshaling
-- Batch operations: BatchGet, BatchWrite with automatic chunking
+- Item operations: Get, Put, Delete with automatic marshaling
+- Batch writes and deletes with automatic chunking and lossless raw APIs
 - Scan and Query with pagination support
-- Table operations: Create, Delete
+- Additional SDK operations through `API()`, including BatchGet, Update, and table operations
 
 ## Client Creation
 
@@ -192,7 +192,7 @@ err := client.DeleteItemIfExists(ctx, "users", dynamodb.Key{"pk": "user-123"}, "
 
 ### BatchWriteItems
 
-Writes multiple items to one or more tables. Automatically handles the 25-item limit per batch.
+Writes multiple items to a table. Automatically handles the 25-item limit per batch. Numbers in unprocessed items are decoded as `float64`, so integers above 2^53 can lose precision; use `BatchWriteItemsRaw` for lossless retries.
 
 ```go
 func (c *Client) BatchWriteItems(ctx context.Context, tableName string, items []any) ([]any, error)
@@ -210,7 +210,7 @@ if len(unprocessed) > 0 {
 
 ### BatchDeleteItems
 
-Deletes multiple items from a table. Automatically handles the 25-item limit per batch.
+Deletes multiple items from a table. Automatically handles the 25-item limit per batch. Use `BatchDeleteItemsRaw` for lossless retries of numeric keys above 2^53.
 
 ```go
 func (c *Client) BatchDeleteItems(ctx context.Context, tableName string, keys []Key) ([]Key, error)
@@ -221,6 +221,40 @@ func (c *Client) BatchDeleteItems(ctx context.Context, tableName string, keys []
 ```go
 keys := []dynamodb.Key{ {"pk": "user-1"}, {"pk": "user-2"} }
 unprocessed, err := client.BatchDeleteItems(ctx, "users", keys)
+```
+
+### BatchWriteItemsRaw
+
+Writes raw DynamoDB items in batches of up to 25 and returns unprocessed items without marshaling or decoding, preserving number precision and all attribute types. Returned maps may alias the SDK response. If a later batch fails, it returns the unprocessed items accumulated so far together with the error; the failed batch and unsent items are not included, and the failed batch's outcome may be unknown.
+
+```go
+func (c *Client) BatchWriteItemsRaw(ctx context.Context, tableName string, items []map[string]types.AttributeValue) ([]map[string]types.AttributeValue, error)
+```
+
+**Example:**
+
+```go
+items := []map[string]types.AttributeValue{
+    {"pk": &types.AttributeValueMemberN{Value: "9007199254740993"}},
+}
+unprocessed, err := client.BatchWriteItemsRaw(ctx, "users", items)
+```
+
+### BatchDeleteItemsRaw
+
+Deletes raw DynamoDB keys in batches of up to 25, with the same precision, aliasing and partial-failure behavior as `BatchWriteItemsRaw`.
+
+```go
+func (c *Client) BatchDeleteItemsRaw(ctx context.Context, tableName string, keys []map[string]types.AttributeValue) ([]map[string]types.AttributeValue, error)
+```
+
+**Example:**
+
+```go
+keys := []map[string]types.AttributeValue{
+    {"pk": &types.AttributeValueMemberN{Value: "9007199254740993"}},
+}
+unprocessed, err := client.BatchDeleteItemsRaw(ctx, "users", keys)
 ```
 
 ## Query Operations
