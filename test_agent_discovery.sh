@@ -17,35 +17,45 @@ fi
 echo "PASS: Skill file exists and references key functions"
 echo
 
-# Test 2: Graph exists and is valid JSON
-echo "[TEST 2] Verify graph JSON"
-if [ ! -f "graphify-out/graph.json" ]; then
-	echo "FAIL: Graph file not found"
-	exit 1
-fi
-python3 -c "
+# Tests 2 and 3 need a locally generated graph.
+graph_file="graphify-out/graph.json"
+graph_checks_skipped=false
+if [ -f "$graph_file" ]; then
+	echo "[TEST 2] Verify graph JSON"
+	python3 - "$graph_file" <<'PY'
 import json
-with open('graphify-out/graph.json') as f:
-    data = json.load(f)
-assert 'nodes' in data, 'Missing nodes'
-assert 'links' in data, 'Missing links'
-assert len(data['nodes']) > 0, 'Empty nodes'
-print(f'PASS: Graph has {len(data[\"nodes\"])} nodes, {len(data[\"links\"])} edges')
-"
-echo
+import sys
 
-# Test 3: Key nodes exist in graph
-echo "[TEST 3] Verify key graph nodes"
-python3 -c "
-import json
-with open('graphify-out/graph.json') as f:
+with open(sys.argv[1]) as f:
     data = json.load(f)
+if 'nodes' not in data:
+    sys.exit('FAIL: Missing nodes')
+if 'links' not in data:
+    sys.exit('FAIL: Missing links')
+if len(data['nodes']) == 0:
+    sys.exit('FAIL: Empty nodes')
+print(f'PASS: Graph has {len(data["nodes"])} nodes, {len(data["links"])} edges')
+print()
+print('[TEST 3] Verify key graph nodes', flush=True)
+
 nodes = {n['id'] for n in data['nodes']}
-required = ['sliceutil', 'stringutil', 'mathutil', 'fileutil', 'cryptoutil', 'randutil', 'collection', 'textnorm']
+required = [
+    'sliceutil', 'stringutil', 'mathutil', 'fileutil', 'cryptoutil', 'randutil',
+    'collection', 'textnorm', 'cache', 'minhash',
+]
 for pkg in required:
-    assert any(pkg in n for n in nodes), f'Missing package: {pkg}'
-print('PASS: All 8 core packages found in graph')
-"
+    if not any(pkg in node for node in nodes):
+        sys.exit(f'FAIL: Missing package: {pkg}')
+print(f'PASS: All {len(required)} core packages found in graph')
+PY
+elif [ -e "$graph_file" ] || [ -L "$graph_file" ]; then
+	echo "[TEST 2] FAIL: $graph_file is not a regular file"
+	exit 1
+else
+	graph_checks_skipped=true
+	echo "[TEST 2] SKIP: Graph JSON unavailable. Run 'graphify .' to build it."
+	echo "[TEST 3] SKIP: Key graph nodes unavailable. Run 'graphify .' to build the graph."
+fi
 echo
 
 # Test 4: MCP config exists (optional, may not be committed yet)
@@ -74,4 +84,8 @@ print('PASS: YAML frontmatter valid')
 "
 echo
 
-echo "=== All integration tests passed ==="
+if [ "$graph_checks_skipped" = true ]; then
+	echo "=== Integration tests completed with graph checks skipped ==="
+else
+	echo "=== All integration tests passed ==="
+fi
