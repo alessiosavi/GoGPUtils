@@ -146,8 +146,9 @@ original = sliceutil.FilterInPlace(original, predicate)
 
 ### 2. Error Wrapping
 
-AWS service packages return a package sentinel for failures they recognize (such as
-`s3.ErrObjectNotFound`) and wrap other SDK errors with the service and operation names:
+AWS service packages usually return a package sentinel for failures they recognize (such as
+`s3.ErrObjectNotFound`) and wrap other errors with the service and operation names. One
+exception is `s3.DeleteObjects`, which reports failures per key:
 
 ```go
 // aws/errors.go
@@ -163,8 +164,9 @@ if err != nil {
 }
 ```
 
-`WrapError` returns an `*aws.OperationError`, which unwraps to the SDK error. Its message
-looks like: `aws s3: GetObject failed: operation error S3: GetObject, ...`
+`WrapError` returns nil for a nil error, otherwise an `*aws.OperationError` that unwraps to
+the given error. Its message looks like:
+`aws s3: GetObject failed: operation error S3: GetObject, ...`
 
 ### 3. Option Pattern (AWS)
 
@@ -222,8 +224,9 @@ func TestSum(t *testing.T) {
 
 ### AWS Integration Tests
 
-AWS packages have integration tests behind the `integration` build tag. They run against
-LocalStack (a local AWS emulator) and skip when it is unreachable:
+The S3, DynamoDB, SQS, SSM, and Secrets Manager packages have integration tests behind the
+`integration` build tag. They run against LocalStack (a local AWS emulator) and skip when it
+is unreachable:
 
 ```go
 func TestPutObject(t *testing.T) {

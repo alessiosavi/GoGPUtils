@@ -6,7 +6,7 @@
 //   - Bucket operations: List objects with filtering
 //   - Streaming uploads and downloads
 //   - Automatic content type detection
-//   - Concurrent multipart uploads and downloads
+//   - Concurrent multipart uploads; downloads use a single request
 //
 // # Client Creation
 //

@@ -207,7 +207,7 @@ Builds a **persistence-safe normalization pipeline** for database storage:
 5. `TrimSpace()` — remove leading/trailing whitespace
 6. `CollapseWhitespace()` — collapse consecutive whitespace to single spaces
 
-Unlike `SearchPreset` and `CanonicalPreset`, this preset **preserves case and punctuation** — it only sanitizes and normalizes whitespace.
+Unlike `SearchPreset` and `CanonicalPreset`, this preset **preserves case and punctuation** — it only sanitizes, strips accents, and normalizes whitespace (and folds width when enabled).
 
 **Example:**
 
@@ -235,7 +235,7 @@ Builds a **meaning-preserving pipeline** for content fingerprints (cache keys, d
 8. `TrimSpace()` — remove leading/trailing whitespace
 9. `CollapseWhitespace()` — collapse consecutive whitespace to single spaces
 
-Unlike `SearchPreset`, it never merges or deduplicates tokens.
+Unlike `SearchPreset`, it never merges tokens. Punctuation is kept by neighbor rules (see `PreserveMeaningPunct`), so a `+` directly followed by other punctuation is lost: `S22+,` and `S22,` both become `s22`.
 
 **Example:**
 
@@ -250,7 +250,7 @@ result, err := textnorm.MeaningPreset().Run("Galaxy S22+ &amp; Café, 4.5%")
 func HygienePreset(opts ...PresetOption) Pipeline
 ```
 
-Builds a **byte-hygiene pipeline** for text sent to an external model or embedded verbatim. It is the weakest cleaning level: case, punctuation, and diacritics are preserved.
+Builds a **byte-hygiene pipeline** for text sent to an external model or embedded verbatim. It is the weakest cleaning level: case, punctuation, and diacritics are preserved, apart from decoded HTML entities and, with `WithWidthFold()`, full-width characters.
 
 1. `SanitizeUTF8()` — replace each invalid byte with U+FFFD and remove NUL characters
 2. `DecodeHTMLEntities()` — decode HTML entities
@@ -520,7 +520,7 @@ result, err := textnorm.New().RemoveFormatChars().Run("zero\u200bwidth\x00")
 func (p Pipeline) PreserveMeaningPunct() Pipeline
 ```
 
-Appends a stage that replaces each rejected character with a space, so tokens never merge. Letters, numbers, whitespace, and combining marks are kept, as is the punctuation that carries meaning: `.` and `,` between two digits, `+` at the end of a token, and `%` after a digit. Numeric separators are not unified: `1,000` and `1.000` stay distinct.
+Appends a stage that replaces each rejected character with a space, so tokens never merge. Letters, numbers, whitespace, and combining marks are kept, as is the punctuation that carries meaning: `.` and `,` between two digits, `+` after a letter, digit, or `+` when followed by whitespace, another `+`, or the end of the input, and `%` after a digit. Numeric separators are not unified: `1,000` and `1.000` stay distinct.
 
 **Example:**
 

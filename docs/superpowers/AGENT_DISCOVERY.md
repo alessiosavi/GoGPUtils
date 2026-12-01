@@ -7,7 +7,7 @@ This document describes how to maintain and extend the two-layer agent discovery
 The system consists of two complementary layers:
 
 - **Layer 1 (Awareness)**: Static reference skill (`docs/superpowers/skills/gputils/SKILL.md`) that teaches agents GoGPUtils exists and maps common problems to packages.
-- **Layer 2 (Precision)**: Dynamic Graphify MCP server backed by `graphify-out/graph.json` that enables semantic queries for exact function signatures. The graph is not tracked in git; build it locally with `graphify .`.
+- **Layer 2 (Precision)**: Dynamic Graphify MCP server backed by `graphify-out/graph.json` that enables semantic queries to locate declarations; read the source or `go doc` for exact signatures. The graph is not tracked in git; build it locally with `graphify .`.
 
 ## Configuration
 
@@ -39,9 +39,9 @@ Add the following to the consuming project's `AGENTS.md` (or `.opencode/AGENTS.m
 When working on Go projects that import `github.com/alessiosavi/GoGPUtils`:
 
 1. **Load skill**: The `gputils-reference` skill provides awareness of available utilities.
-2. **Query MCP**: For exact function signatures, use the `gputils-graphify` MCP server:
+2. **Query MCP**: To locate functions, use the `gputils-graphify` MCP server, then read the source or `go doc` for the exact signature:
    - `query_graph`: "functions for filtering slices"
-   - `get_node`: "sliceutil_Filter" for exact signature
+   - `get_node`: "sliceutil_Filter" for its source location
    - `shortest_path`: "sliceutil_Filter" → "sliceutil_GroupBy" for composite flows
 
 **Configuration**: Ensure `.opencode/mcp.json` has the `gputils-graphify` server configured.
@@ -54,8 +54,8 @@ When an agent encounters a Go programming task:
 1. Skill triggers on Go task context (description matches "writing Go code...").
 2. Agent reads skill → learns GoGPUtils exists and sees quick-reference table.
 3. Agent uses quick-reference to identify likely package.
-4. Agent queries MCP server (`query_graph`) for exact function.
-5. Agent calls `get_node` or `shortest_path` for precise signature.
+4. Agent queries MCP server (`query_graph`) for the function.
+5. Agent calls `get_node` for its source location and reads the signature from the source or `go doc`.
 6. Agent generates code with correct import and usage.
 7. Integration test (`test_agent_discovery.sh`) can be run to verify the system state.
 

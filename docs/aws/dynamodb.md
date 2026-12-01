@@ -192,7 +192,7 @@ err := client.DeleteItemIfExists(ctx, "users", dynamodb.Key{"pk": "user-123"}, "
 
 ### BatchWriteItems
 
-Writes multiple items to a table. Automatically handles the 25-item limit per batch. Numbers in unprocessed items are decoded as `float64`, so integers above 2^53 can lose precision; use `BatchWriteItemsRaw` for lossless retries.
+Writes multiple items to a table. Automatically handles the 25-item limit per batch. Unprocessed items are decoded to Go values, so retrying them can lose data: numbers become `float64` (large integers and long decimals are rounded) and sets become lists. Use `BatchWriteItemsRaw` from the first call when retries must preserve values exactly.
 
 ```go
 func (c *Client) BatchWriteItems(ctx context.Context, tableName string, items []any) ([]any, error)
@@ -210,7 +210,7 @@ if len(unprocessed) > 0 {
 
 ### BatchDeleteItems
 
-Deletes multiple items from a table. Automatically handles the 25-item limit per batch. Use `BatchDeleteItemsRaw` for lossless retries of numeric keys above 2^53.
+Deletes multiple items from a table. Automatically handles the 25-item limit per batch. Unprocessed keys are decoded the same way as in `BatchWriteItems`; use `BatchDeleteItemsRaw` from the first call when retries must preserve numeric keys exactly.
 
 ```go
 func (c *Client) BatchDeleteItems(ctx context.Context, tableName string, keys []Key) ([]Key, error)

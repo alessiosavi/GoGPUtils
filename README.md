@@ -191,7 +191,7 @@ import "github.com/alessiosavi/GoGPUtils/textnorm"
 | `SearchPreset(opts...)` | Search-oriented normalization |
 | `CanonicalPreset(opts...)` | Canonical normalization |
 | `MeaningPreset(opts...)` | Meaning-preserving normalization for fingerprints |
-| `HygienePreset(opts...)` | Byte hygiene that keeps case, punctuation, and diacritics |
+| `HygienePreset(opts...)` | Byte hygiene without case folding or accent stripping |
 | `DBSafePreset(opts...)` | Persistence-safe normalization |
 | `WithWidthFold()` | Option that folds full-width characters |
 

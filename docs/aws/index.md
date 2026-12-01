@@ -110,7 +110,7 @@ cfg, err := aws.LoadConfig(ctx,
 
 ## Common Errors
 
-Service packages return a sentinel error for failures they recognize (for example `s3.ErrObjectNotFound`) and wrap other SDK errors with `aws.WrapError(service, operation, err)`, which returns an `*OperationError`. `ConfigError` and `OperationError` unwrap to the underlying error. The following sentinel errors are defined in the core `aws` package:
+Most operations return a sentinel error for failures they recognize (for example `s3.ErrObjectNotFound`) and wrap other errors with `aws.WrapError(service, operation, err)`, which returns an `*OperationError` (or nil for a nil error). `s3.DeleteObjects` instead reports failures per key. `ConfigError` and `OperationError` unwrap to the underlying error. The following sentinel errors are defined in the core `aws` package:
 
 | Error               | Description             |
 | ------------------- | ----------------------- |

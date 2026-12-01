@@ -85,7 +85,7 @@ func (c *Client) SendMessage(ctx context.Context, queueURL, body string, opts ..
 msgID, err := client.SendMessage(ctx, queueURL, "Hello World")
 
 // With delay
-msgID, err := client.SendMessage(ctx, queueURL, "Hello World",
+msgID, err = client.SendMessage(ctx, queueURL, "Hello World",
     sqs.WithDelaySeconds(60),
 )
 
@@ -93,12 +93,12 @@ msgID, err := client.SendMessage(ctx, queueURL, "Hello World",
 attrs := map[string]types.MessageAttributeValue{
     "Author": {DataType: awssdk.String("String"), StringValue: awssdk.String("John")},
 }
-msgID, err := client.SendMessage(ctx, queueURL, "Hello World",
+msgID, err = client.SendMessage(ctx, queueURL, "Hello World",
     sqs.WithMessageAttributes(attrs),
 )
 
 // FIFO queue
-msgID, err := client.SendMessage(ctx, queueURL, "Hello World",
+msgID, err = client.SendMessage(ctx, queueURL, "Hello World",
     sqs.WithMessageGroupID("group-1"),
     sqs.WithDeduplicationID("unique-id"),
 )
