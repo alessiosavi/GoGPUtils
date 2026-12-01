@@ -70,6 +70,36 @@ func TestParseRetryAfter(t *testing.T) {
 	}
 }
 
+func TestParseRetryAfterClock(t *testing.T) {
+	tests := []struct {
+		name  string
+		value string
+		now   time.Time
+		want  time.Duration
+	}{
+		{
+			name:  "RFC 850 cutoff uses UTC",
+			value: "Friday, 01-Jan-44 00:00:00 GMT",
+			now:   time.Date(1993, time.December, 31, 16, 0, 0, 0, time.FixedZone("UTC-08", -8*60*60)),
+			want:  retry.MaxRetryAfter,
+		},
+		{
+			name:  "HTTP date preserves subsecond precision",
+			value: "Sun, 06 Nov 1994 08:49:37 GMT",
+			now:   time.Date(1994, time.November, 6, 8, 49, 35, 750_000_000, time.UTC),
+			want:  1250 * time.Millisecond,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := retry.ParseRetryAfter(tt.value, tt.now)
+			if got != tt.want || !ok {
+				t.Errorf("ParseRetryAfter(%q, %v) = (%v, %t), want (%v, true)", tt.value, tt.now, got, ok, tt.want)
+			}
+		})
+	}
+}
+
 func TestParseRetryAfterLongInvalidValueAllocations(t *testing.T) {
 	value := strings.Repeat("9", 1<<20) + "x"
 	now := time.Time{}

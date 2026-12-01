@@ -118,3 +118,12 @@ func (c contextWithDoneHook) Done() <-chan struct{} {
 	c.beforeDone()
 	return c.Context.Done()
 }
+
+func TestSleepNilContext(t *testing.T) {
+	var nilCtx context.Context
+	for _, delay := range []time.Duration{0, time.Second} {
+		if err := retry.Sleep(nilCtx, delay); err == nil {
+			t.Errorf("Sleep(nil, %v) = nil, want an error", delay)
+		}
+	}
+}
