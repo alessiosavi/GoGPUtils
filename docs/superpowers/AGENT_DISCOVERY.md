@@ -7,7 +7,7 @@ This document describes how to maintain and extend the two-layer agent discovery
 The system consists of two complementary layers:
 
 - **Layer 1 (Awareness)**: Static reference skill (`docs/superpowers/skills/gputils/SKILL.md`) that teaches agents GoGPUtils exists and maps common problems to packages.
-- **Layer 2 (Precision)**: Dynamic Graphify MCP server backed by `graphify-out/graph.json` that enables semantic queries to locate declarations; read the source or `go doc` for exact signatures. The graph is not tracked in git; build it locally with `graphify update .`, which parses code only and uses no LLM. `graphify .` also sends documents to an LLM provider when an API key is set.
+- **Layer 2 (Precision)**: Dynamic Graphify MCP server backed by `graphify-out/graph.json` that enables semantic queries to locate declarations; read the source or `go doc` for exact signatures. The graph is not tracked in git; build it locally with `graphify update .`. Check `graphify --help` before using another build command: it lists which ones use an LLM.
 
 ## Configuration
 

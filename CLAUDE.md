@@ -23,7 +23,7 @@ docker compose -f aws/docker-compose.yml up -d
 go test -count=1 -race -tags=integration ./aws/...                # LOCALSTACK_ENDPOINT overrides http://localhost:4566
 ```
 
-They skip when LocalStack is unreachable, so a green run does not prove they executed; check with `-v`. `aws/lambda` has unit tests only.
+They skip when LocalStack is unreachable, so a green run does not prove they executed; check with `-v`. `aws/lambda` has no integration tests.
 
 Benchmark tooling (conventions and comparison rules in `docs/benchmarks.md`; results go to the ignored `bench-out/`):
 
