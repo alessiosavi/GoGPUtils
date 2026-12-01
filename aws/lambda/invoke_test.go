@@ -52,7 +52,7 @@ func TestInvoke(t *testing.T) {
 				StatusCode: tt.statusCode,
 				Payload:    []byte(`{"rendered":true}`),
 			}}
-			got, err := NewClientWithAPI(api).Invoke(t.Context(), function, []byte(payload), tt.options...)
+			got, err := api.client(t.Context(), t).Invoke(t.Context(), function, []byte(payload), tt.options...)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -78,7 +78,7 @@ func TestInvoke(t *testing.T) {
 			LogResult:       awssdk.String("bG9ncw=="),
 			ExecutedVersion: awssdk.String("17"),
 		}}
-		got, err := NewClientWithAPI(api).Invoke(t.Context(), function, nil)
+		got, err := api.client(t.Context(), t).Invoke(t.Context(), function, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -99,7 +99,7 @@ func TestInvoke(t *testing.T) {
 func TestInvokeErrors(t *testing.T) {
 	t.Run("empty function name", func(t *testing.T) {
 		api := &fakeAPI{}
-		got, err := NewClientWithAPI(api).Invoke(t.Context(), "", nil)
+		got, err := api.client(t.Context(), t).Invoke(t.Context(), "", nil)
 		assertErrorIs(t, err, aws.ErrEmptyFunction)
 		assertEqual(t, "Invoke result", got, (*InvokeResult)(nil))
 		assertEqual(t, "Invoke calls", len(api.invokeInputs), 0)
@@ -117,7 +117,7 @@ func TestInvokeErrors(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			api := &fakeAPI{err: tt.cause}
-			got, err := NewClientWithAPI(api).Invoke(t.Context(), "render", nil)
+			got, err := api.client(t.Context(), t).Invoke(t.Context(), "render", nil)
 			if tt.want != nil {
 				assertErrorIs(t, err, tt.want)
 			} else {
@@ -171,7 +171,7 @@ func TestInvokeJSON(t *testing.T) {
 			Payload:    []byte(`{"rendered":true}`),
 		}}
 		input := map[string]int{"page": 2}
-		got, err := NewClientWithAPI(api).InvokeJSON(t.Context(), "render", input,
+		got, err := api.client(t.Context(), t).InvokeJSON(t.Context(), "render", input,
 			WithQualifier("preview"), WithLogType(types.LogTypeTail))
 		if err != nil {
 			t.Fatal(err)
@@ -191,7 +191,7 @@ func TestInvokeJSON(t *testing.T) {
 
 	t.Run("unmarshalable input", func(t *testing.T) {
 		api := &fakeAPI{}
-		got, err := NewClientWithAPI(api).InvokeJSON(t.Context(), "render", make(chan int))
+		got, err := api.client(t.Context(), t).InvokeJSON(t.Context(), "render", make(chan int))
 		unsupported, ok := errors.AsType[*json.UnsupportedTypeError](err)
 		if !ok {
 			t.Fatalf("error = %v, want *json.UnsupportedTypeError", err)
@@ -213,7 +213,7 @@ func TestInvokeAsync(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			api := &fakeAPI{invokeOutput: &lambdasdk.InvokeOutput{StatusCode: http.StatusAccepted}, err: tt.cause}
-			err := NewClientWithAPI(api).InvokeAsync(t.Context(), "render", []byte(`{"page":2}`))
+			err := api.client(t.Context(), t).InvokeAsync(t.Context(), "render", []byte(`{"page":2}`))
 			if tt.cause == nil {
 				assertErrorIs(t, err, nil)
 			} else {

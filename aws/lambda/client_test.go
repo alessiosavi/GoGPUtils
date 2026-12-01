@@ -15,6 +15,7 @@ type fakeAPI struct {
 	API
 	err error
 
+	contexts     []context.Context
 	invokeInputs []lambdasdk.InvokeInput
 	invokeOutput *lambdasdk.InvokeOutput
 	listInputs   []lambdasdk.ListFunctionsInput
@@ -30,14 +31,28 @@ type fakeAPI struct {
 type listPage struct {
 	output *lambdasdk.ListFunctionsOutput
 	err    error
+	cancel context.CancelFunc
 }
 
-func (f *fakeAPI) Invoke(_ context.Context, in *lambdasdk.InvokeInput, _ ...func(*lambdasdk.Options)) (*lambdasdk.InvokeOutput, error) {
+func (f *fakeAPI) client(wantCtx context.Context, t *testing.T) *Client {
+	t.Cleanup(func() {
+		for i, got := range f.contexts {
+			if got != wantCtx {
+				t.Errorf("SDK call %d context = %v, want caller context %v", i+1, got, wantCtx)
+			}
+		}
+	})
+	return NewClientWithAPI(f)
+}
+
+func (f *fakeAPI) Invoke(ctx context.Context, in *lambdasdk.InvokeInput, _ ...func(*lambdasdk.Options)) (*lambdasdk.InvokeOutput, error) {
+	f.contexts = append(f.contexts, ctx)
 	f.invokeInputs = append(f.invokeInputs, *in)
 	return f.invokeOutput, f.err
 }
 
-func (f *fakeAPI) ListFunctions(_ context.Context, in *lambdasdk.ListFunctionsInput, _ ...func(*lambdasdk.Options)) (*lambdasdk.ListFunctionsOutput, error) {
+func (f *fakeAPI) ListFunctions(ctx context.Context, in *lambdasdk.ListFunctionsInput, _ ...func(*lambdasdk.Options)) (*lambdasdk.ListFunctionsOutput, error) {
+	f.contexts = append(f.contexts, ctx)
 	page := len(f.listInputs)
 	// ListFunctions reuses the input, so capture its marker at call time.
 	input := *in
@@ -48,25 +63,33 @@ func (f *fakeAPI) ListFunctions(_ context.Context, in *lambdasdk.ListFunctionsIn
 	if page >= len(f.listPages) {
 		return nil, errors.New("unexpected ListFunctions call")
 	}
-	return f.listPages[page].output, f.listPages[page].err
+	reply := f.listPages[page]
+	if reply.cancel != nil {
+		reply.cancel()
+	}
+	return reply.output, reply.err
 }
 
-func (f *fakeAPI) GetFunction(_ context.Context, in *lambdasdk.GetFunctionInput, _ ...func(*lambdasdk.Options)) (*lambdasdk.GetFunctionOutput, error) {
+func (f *fakeAPI) GetFunction(ctx context.Context, in *lambdasdk.GetFunctionInput, _ ...func(*lambdasdk.Options)) (*lambdasdk.GetFunctionOutput, error) {
+	f.contexts = append(f.contexts, ctx)
 	f.getInputs = append(f.getInputs, *in)
 	return f.getOutput, f.err
 }
 
-func (f *fakeAPI) DeleteFunction(_ context.Context, in *lambdasdk.DeleteFunctionInput, _ ...func(*lambdasdk.Options)) (*lambdasdk.DeleteFunctionOutput, error) {
+func (f *fakeAPI) DeleteFunction(ctx context.Context, in *lambdasdk.DeleteFunctionInput, _ ...func(*lambdasdk.Options)) (*lambdasdk.DeleteFunctionOutput, error) {
+	f.contexts = append(f.contexts, ctx)
 	f.deleteInputs = append(f.deleteInputs, *in)
 	return &lambdasdk.DeleteFunctionOutput{}, f.err
 }
 
-func (f *fakeAPI) ListTags(_ context.Context, in *lambdasdk.ListTagsInput, _ ...func(*lambdasdk.Options)) (*lambdasdk.ListTagsOutput, error) {
+func (f *fakeAPI) ListTags(ctx context.Context, in *lambdasdk.ListTagsInput, _ ...func(*lambdasdk.Options)) (*lambdasdk.ListTagsOutput, error) {
+	f.contexts = append(f.contexts, ctx)
 	f.tagInputs = append(f.tagInputs, *in)
 	return f.tagOutput, f.err
 }
 
-func (f *fakeAPI) UpdateFunctionCode(_ context.Context, in *lambdasdk.UpdateFunctionCodeInput, _ ...func(*lambdasdk.Options)) (*lambdasdk.UpdateFunctionCodeOutput, error) {
+func (f *fakeAPI) UpdateFunctionCode(ctx context.Context, in *lambdasdk.UpdateFunctionCodeInput, _ ...func(*lambdasdk.Options)) (*lambdasdk.UpdateFunctionCodeOutput, error) {
+	f.contexts = append(f.contexts, ctx)
 	f.updateInputs = append(f.updateInputs, *in)
 	return &lambdasdk.UpdateFunctionCodeOutput{}, f.err
 }

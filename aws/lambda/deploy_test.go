@@ -68,21 +68,21 @@ func TestDeployFunctionCode(t *testing.T) {
 		t.Run(source.name, func(t *testing.T) {
 			t.Run("success", func(t *testing.T) {
 				api := &fakeAPI{}
-				err := source.deploy(NewClientWithAPI(api), t.Context(), "render")
+				err := source.deploy(api.client(t.Context(), t), t.Context(), "render")
 				assertErrorIs(t, err, nil)
 				assertEqual(t, "UpdateFunctionCode inputs", api.updateInputs, []lambdasdk.UpdateFunctionCodeInput{source.wantRequest})
 			})
 
 			t.Run("empty function name", func(t *testing.T) {
 				api := &fakeAPI{}
-				err := source.deploy(NewClientWithAPI(api), t.Context(), "")
+				err := source.deploy(api.client(t.Context(), t), t.Context(), "")
 				assertErrorIs(t, err, aws.ErrEmptyFunction)
 				assertEqual(t, "UpdateFunctionCode calls", len(api.updateInputs), 0)
 			})
 
 			t.Run("not found", func(t *testing.T) {
 				api := &fakeAPI{err: &types.ResourceNotFoundException{}}
-				err := source.deploy(NewClientWithAPI(api), t.Context(), "render")
+				err := source.deploy(api.client(t.Context(), t), t.Context(), "render")
 				assertErrorIs(t, err, ErrFunctionNotFound)
 				assertEqual(t, "UpdateFunctionCode calls", len(api.updateInputs), 1)
 			})
@@ -90,7 +90,7 @@ func TestDeployFunctionCode(t *testing.T) {
 			t.Run("other API error", func(t *testing.T) {
 				cause := errors.New("access denied")
 				api := &fakeAPI{err: cause}
-				err := source.deploy(NewClientWithAPI(api), t.Context(), "render")
+				err := source.deploy(api.client(t.Context(), t), t.Context(), "render")
 				assertOperationError(t, err, "UpdateFunctionCode", cause)
 				assertEqual(t, "UpdateFunctionCode calls", len(api.updateInputs), 1)
 			})
@@ -110,7 +110,7 @@ func TestDeployFromS3Validation(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			api := &fakeAPI{}
-			err := NewClientWithAPI(api).DeployFromS3(t.Context(), "render", tt.bucket, tt.key)
+			err := api.client(t.Context(), t).DeployFromS3(t.Context(), "render", tt.bucket, tt.key)
 			assertErrorIs(t, err, tt.want)
 			assertEqual(t, "UpdateFunctionCode calls", len(api.updateInputs), 0)
 		})
@@ -120,7 +120,7 @@ func TestDeployFromS3Validation(t *testing.T) {
 func TestDeployFromZipMissingFile(t *testing.T) {
 	api := &fakeAPI{}
 	path := filepath.Join(t.TempDir(), "missing.zip")
-	err := NewClientWithAPI(api).DeployFromZip(t.Context(), "render", path)
+	err := api.client(t.Context(), t).DeployFromZip(t.Context(), "render", path)
 	assertOperationError(t, err, "DeployFromZip", fs.ErrNotExist)
 	assertEqual(t, "UpdateFunctionCode calls", len(api.updateInputs), 0)
 }
