@@ -97,7 +97,7 @@ func Extract(body []byte, opts ...Option) ([]Node, Stats) {
 			result.skip(reason)
 			continue
 		}
-		result.addValue(value, true)
+		result.addValue(value)
 	}
 	result.stats.Nodes = len(result.nodes)
 	return result.nodes, result.stats
@@ -115,14 +115,14 @@ func (e *extraction) skip(reason Reason) {
 	e.stats.Skipped[reason]++
 }
 
-func (e *extraction) addValue(value jsontext.Value, expandGraph bool) {
+func (e *extraction) addValue(value jsontext.Value) {
 	switch value.Kind() {
 	case '{':
-		e.addObject(value, expandGraph)
+		e.addObject(value)
 	case '[':
 		for item := range arrayElements(value) {
 			if item.Kind() == '{' {
-				e.addObject(item, expandGraph)
+				e.addObject(item)
 			} else {
 				e.skip(Unsupported)
 			}
@@ -132,19 +132,18 @@ func (e *extraction) addValue(value jsontext.Value, expandGraph bool) {
 	}
 }
 
-func (e *extraction) addObject(value jsontext.Value, expandGraph bool) {
+// addObject emits a wrapper before its graph members. Nesting is bounded by
+// the depth limit that formatBlock applied to the block.
+func (e *extraction) addObject(value jsontext.Value) {
 	node := Node{value: value}
-	if !expandGraph {
-		e.nodes = append(e.nodes, node)
-		return
-	}
-
 	var graphs []jsontext.Value
 	hasOther := false
 	for name, property := range node.members() {
-		if name == "@graph" {
+		switch name {
+		case "@graph":
 			graphs = append(graphs, property)
-		} else {
+		case "@context": // Only the context of the graph's members.
+		default:
 			hasOther = true
 		}
 	}
@@ -152,7 +151,7 @@ func (e *extraction) addObject(value jsontext.Value, expandGraph bool) {
 		e.nodes = append(e.nodes, node)
 	}
 	for _, graph := range graphs {
-		e.addValue(graph, false)
+		e.addValue(graph)
 	}
 }
 

@@ -21,9 +21,9 @@ surrounding HTML comment or CDATA wrapper are allowed.
 
 Each top-level object or object in a top-level array is a candidate. For each
 candidate, an object or array of objects in `@graph` also contributes nodes.
-Each wrapper with a member other than `@graph` precedes its children and
-retains its complete JSON, including `@graph`. Children are emitted in order
-and their own graphs stay inside their JSON.
+Each wrapper with a member other than `@graph` and `@context` precedes its children and
+retains its complete JSON, including `@graph`. Children are emitted in order,
+and graphs nested inside a child are expanded the same way.
 
 ```go
 page := []byte(`<script type="application/ld+json">

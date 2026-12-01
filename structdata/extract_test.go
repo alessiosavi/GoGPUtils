@@ -122,8 +122,8 @@ func TestExtractSelection(t *testing.T) {
 		script(`{"@graph":[{"@id":"#f"}],"@graph":[{"@id":"#g"}]}`) +
 		script(`{"@graph":true}`) + script(`"scalar"`)
 	checkExtract(t, []byte(page), 5, skips(structdata.Unsupported, 6),
-		`{"@id":"#a","@graph":[{"@id":"#nested"}]}`, `{"@id":"#b"}`, `{"@id":"#c"}`,
-		`{"@context":"ctx","@graph":[{"@id":"#d"}]}`, `{"@id":"#d"}`, `{"@id":"#e"}`, "{}",
+		`{"@id":"#a","@graph":[{"@id":"#nested"}]}`, `{"@id":"#nested"}`, `{"@id":"#b"}`, `{"@id":"#c"}`,
+		`{"@id":"#d"}`, `{"@id":"#e"}`, "{}",
 		`{"@id":"#f"}`, `{"@id":"#g"}`)
 }
 
