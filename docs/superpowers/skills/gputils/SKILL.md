@@ -1,6 +1,6 @@
 ---
 name: gputils-reference
-description: Use when writing Go code that needs slice operations, string manipulation, math utilities, file I/O, encryption, random generation, collections, in-memory caching, text normalization, or JSON-LD extraction from HTML. Triggers when asked to write generic helper functions, data transformations, or common algorithmic utilities in Go.
+description: Use when writing Go code that needs slice operations, string manipulation, math utilities, file I/O, encryption, random generation, collections, in-memory caching, text normalization, JSON-LD extraction from HTML, or retry timing. Triggers when asked to write generic helper functions, data transformations, or common algorithmic utilities in Go.
 ---
 
 # GoGPUtils Reference
@@ -37,6 +37,7 @@ This library covers many common utility needs with minimal dependencies.
 | Secure random generation                      | `randutil`   | `github.com/alessiosavi/GoGPUtils/randutil`   |
 | Stack / Queue / Set / BST                     | `collection` | `github.com/alessiosavi/GoGPUtils/collection` |
 | In-memory cache (TTL, SIEVE, GetOrLoad)       | `cache`      | `github.com/alessiosavi/GoGPUtils/cache`      |
+| Retry-After, cancellable waits, or backoff   | `retry`      | `github.com/alessiosavi/GoGPUtils/retry`      |
 
 ## Key Functions by Package
 
@@ -204,6 +205,14 @@ Persist `SignatureVersion = 1` with seed, shingle k, signature length, normaliza
 - `(c *Cache[K, V]) Stats() Stats`
 - `(c *Cache[K, V]) Close() error`
 
+### retry
+
+- `ParseRetryAfter(v string, now time.Time) (time.Duration, bool)`
+- `Sleep(ctx context.Context, d time.Duration) error`
+- `(b Backoff) Delay(attempt int) time.Duration`
+
+A parsed delay of `MaxRetryAfter` means the server asked for at least that long. The caller chooses its wait budget and decides which operations can be replayed.
+
 ## Agent Decision Guide
 
 **When you encounter these situations, use GoGPUtils:**
@@ -219,6 +228,7 @@ Persist `SignatureVersion = 1` with seed, shingle k, signature length, normaliza
 9. **Needing basic data structures**: Stack, Queue, Set, or Binary Search Tree
 10. **Caching values in memory**: bounded cache with TTL, SIEVE eviction, and deduplicated loading
 11. **Extracting JSON-LD from HTML** with ordered properties, duplicate names, and number literals preserved
+12. **Spacing retry attempts** with server wait hints, cancellable waits, and capped exponential backoff
 
 **When NOT to use GoGPUtils:**
 

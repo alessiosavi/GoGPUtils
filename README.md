@@ -42,6 +42,7 @@ Requires Go 1.27.1 or later.
 | [`randutil`](#randutil) | Cryptographically secure random generation |
 | [`collection`](#collection) | Generic data structures (Stack, Queue, Set, BST) |
 | [`cache`](#cache) | Generic in-memory cache (SIEVE eviction, TTL, deduplicated loading) |
+| [`retry`](docs/packages/retry.md) | HTTP Retry-After parsing, cancellable waits, and exponential backoff |
 | [`aws`](./aws/README.md) | AWS SDK v2 helpers (S3, DynamoDB, SQS, SSM, Secrets Manager, Lambda) |
 
 ---
