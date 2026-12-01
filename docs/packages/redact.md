@@ -1,7 +1,7 @@
 ---
 title: redact
 parent: Packages
-nav_order: 12
+nav_order: 14
 ---
 
 # Package `redact`
