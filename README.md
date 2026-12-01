@@ -43,6 +43,7 @@ Requires Go 1.27.1 or later.
 | [`collection`](#collection) | Generic data structures (Stack, Queue, Set, BST) |
 | [`cache`](#cache) | Generic in-memory cache (SIEVE eviction, TTL, deduplicated loading) |
 | [`retry`](docs/packages/retry.md) | HTTP Retry-After parsing, cancellable waits, and exponential backoff |
+| [`netguard`](docs/packages/netguard.md) | Dial-time address checks for untrusted URLs |
 | [`aws`](./aws/README.md) | AWS SDK v2 helpers (S3, DynamoDB, SQS, SSM, Secrets Manager, Lambda) |
 
 ---
