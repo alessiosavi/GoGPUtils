@@ -5,35 +5,61 @@ import (
 	"strings"
 )
 
-// URL redacts userinfo and recognized credential parameters in a URL
-// reference. It returns Marker for URLs that net/url cannot parse and replaces
-// the data after the scheme in opaque URLs.
+// URL redacts userinfo and recognized credential parameters in the path,
+// query, and fragment of a URL reference. Unparseable references, ambiguous
+// authorities, and schemeless assignments become Marker. Opaque URLs retain
+// the scheme followed by Marker.
 func URL(raw string) string {
 	parsed, err := url.Parse(raw)
 	if err != nil {
 		return Marker
 	}
+	return redactURL(raw, parsed)
+}
+
+func redactURL(raw string, parsed *url.URL) string {
+	schemeEnd := 0
+	if parsed.Scheme != "" {
+		schemeEnd = len(parsed.Scheme) + 1
+	} else if startsWithAssignment(raw) {
+		return Marker
+	}
 	if parsed.Opaque != "" {
-		return raw[:len(parsed.Scheme)+1] + Marker
+		return raw[:schemeEnd] + Marker
 	}
 
 	head, fragment, hasFragment := strings.Cut(raw, "#")
 	address, query, hasQuery := strings.Cut(head, "?")
-	safeAddress := address
-	if parsed.User != nil {
-		safeAddress = redactUserinfo(address, len(parsed.Scheme))
+	prefix, path := address[:schemeEnd], address[schemeEnd:]
+	authority := ""
+	// Match net/url's authority boundary while keeping the original bytes.
+	if strings.HasPrefix(path, "//") && (schemeEnd != 0 || !strings.HasPrefix(path, "///")) {
+		authority, _, _ = strings.Cut(path[2:], "/")
+		prefix = address[:schemeEnd+2]
+		path = path[2+len(authority):]
 	}
+	if schemeEnd != 0 && parsed.Host == "" && (strings.Contains(raw[schemeEnd:], "@") || strings.HasPrefix(path, "//")) {
+		return Marker
+	}
+
+	safeAuthority := authority
+	if parsed.User != nil {
+		safeAuthority = redactUserinfo(authority)
+	}
+	safePath := redactPath(path)
 	safeQuery := redactPairs(query, true)
 	safeFragment := fragment
 	if strings.Contains(fragment, "=") {
 		safeFragment = redactPairs(fragment, false)
 	}
-	if safeAddress == address && safeQuery == query && safeFragment == fragment {
+	if safeAuthority == authority && safePath == path && safeQuery == query && safeFragment == fragment {
 		return raw
 	}
 
 	var out strings.Builder
-	out.WriteString(safeAddress)
+	out.WriteString(prefix)
+	out.WriteString(safeAuthority)
+	out.WriteString(safePath)
 	if hasQuery {
 		out.WriteByte('?')
 		out.WriteString(safeQuery)
@@ -45,19 +71,38 @@ func URL(raw string) string {
 	return out.String()
 }
 
-// The parser has already located and validated the authority. Slice the
-// original bytes so redaction does not re-encode the username or path.
-func redactUserinfo(address string, schemeLen int) string {
-	start := len("//")
-	if schemeLen != 0 {
-		start += schemeLen + 1
-	}
-	authority, _, _ := strings.Cut(address[start:], "/")
+// The parser has already validated the authority. Keep the original encoding
+// of the username when replacing its password.
+func redactUserinfo(authority string) string {
 	at := strings.LastIndexByte(authority, '@')
 	if colon := strings.IndexByte(authority[:at], ':'); colon >= 0 {
-		return address[:start+colon+1] + Marker + address[start+at:]
+		return authority[:colon+1] + Marker + authority[at:]
 	}
-	return address[:start] + Marker + address[start+at:]
+	return Marker + authority[at:]
+}
+
+func redactPath(raw string) string {
+	if !strings.Contains(raw, ";") {
+		return raw
+	}
+	var out strings.Builder
+	copied, start := 0, 0
+	for segment := range strings.SplitSeq(raw, "/") {
+		name, params, hasParams := strings.Cut(segment, ";")
+		if hasParams {
+			if safe := redactPairs(params, false); safe != params {
+				out.WriteString(raw[copied : start+len(name)+1])
+				out.WriteString(safe)
+				copied = start + len(segment)
+			}
+		}
+		start += len(segment) + 1
+	}
+	if copied == 0 {
+		return raw
+	}
+	out.WriteString(raw[copied:])
+	return out.String()
 }
 
 func redactPairs(raw string, query bool) string {
@@ -71,13 +116,21 @@ func redactPairs(raw string, query bool) string {
 		name, value, hasValue := strings.Cut(raw[start:end], "=")
 		decoded, err := url.QueryUnescape(name)
 		secret := err != nil || query && decoded == "key" || IsSecretKey(decoded)
-		if secret && value != Marker {
-			out.WriteString(raw[copied : end-len(value)])
-			if !hasValue {
-				out.WriteByte('=')
+		if secret {
+			valueStart := end - len(value)
+			// A semicolon can begin a name, but it can also be part of a value.
+			if end < len(raw) && raw[end] == ';' {
+				tail, _, _ := strings.Cut(raw[end:], "&")
+				end += len(tail)
 			}
-			out.WriteString(Marker)
-			copied = end
+			if raw[valueStart:end] != Marker {
+				out.WriteString(raw[copied:valueStart])
+				if !hasValue {
+					out.WriteByte('=')
+				}
+				out.WriteString(Marker)
+				copied = end
+			}
 		}
 		start = end + 1
 	}

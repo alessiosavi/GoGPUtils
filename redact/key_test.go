@@ -19,11 +19,14 @@ func TestIsSecretKey(t *testing.T) {
 			"signature", "sig", "requestJWT", "bearer", "TOKEN_PEPPER", "X-Shopify-Hmac-Sha256",
 			"X-Amz-Credential", "X-Amz-Signature", "sslpassword", "clientSecret", "APIKey",
 			"credential_rate_limit_per_minute", "trace.Auth!", "préfixeToken", "préfixe—token",
+			"APIToken", "usertoken", "csrftoken", "dbpwd", "token2", "trace.token2", "préfixtoken",
+			"sessioncookie014", "proxyauthorization2", "xsignature3", "auth9", "sig12", "token٢",
+			"0token",
 		}},
 		{false, []string{
 			"", "///", "key", "cache_key", "primary_key", "monkey", "tokens", "max_tokens",
 			"prompt_tokens", "tokenizer", "author", "compass", "passed", "auth_method",
-			"signature_version", "tokenCount", "0token", "trace.token2", "préfixtoken",
+			"signature_version", "tokenCount", "tokens2", "compass2", "dbsig2", "auth_method2",
 		}},
 	} {
 		for _, key := range group.keys {

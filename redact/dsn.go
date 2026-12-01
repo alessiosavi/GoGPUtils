@@ -1,38 +1,47 @@
 package redact
 
-import "strings"
+import (
+	"net/url"
+	"strings"
+)
 
 // DSN redacts recognized credentials in a PostgreSQL URL or libpq
-// keyword/value connection string. It returns Marker for invalid syntax.
-// Keyword/value strings also redact any value containing a decoded '=' or '@'.
+// keyword/value connection string. It returns Marker for invalid or ambiguous
+// syntax, including fragments in PostgreSQL URLs. Keyword/value strings also
+// redact any value containing a decoded '=' or '@'.
 func DSN(raw string) string {
 	if scheme, _, found := strings.Cut(raw, "://"); found && isURLScheme(scheme) {
-		return URL(raw)
+		if strings.Contains(raw, "#") || strings.HasSuffix(raw, `\`) {
+			return Marker
+		}
+		parsed, err := url.Parse(raw)
+		if err != nil || strings.Contains(parsed.Host, ",") && !strings.HasPrefix(parsed.Host, "[") {
+			return Marker
+		}
+		return redactURL(raw, parsed)
 	}
 
 	var out strings.Builder
 	copied := 0
 	for i := skipConninfoSpace(raw, 0); i < len(raw); i = skipConninfoSpace(raw, i) {
 		keyStart := i
-		for i < len(raw) && isConninfoKeyByte(raw[i]) {
-			i++
-		}
+		i = skipConninfoKey(raw, i)
 		if i == keyStart {
 			return Marker
 		}
-		key := raw[keyStart:i]
+		secret := IsSecretKey(raw[keyStart:i])
 		i = skipConninfoSpace(raw, i)
 		if i == len(raw) || raw[i] != '=' {
 			return Marker
 		}
 
 		valueStart := skipConninfoSpace(raw, i+1)
-		end, embedded, valid := conninfoValue(raw[valueStart:])
+		end, embedded, valid := conninfoValue(raw[valueStart:], secret)
 		if !valid {
 			return Marker
 		}
 		i = valueStart + end
-		if embedded || IsSecretKey(key) {
+		if embedded || secret {
 			out.WriteString(raw[copied:valueStart])
 			out.WriteString(Marker)
 			// A closing quote can delimit a value with no following space.
@@ -50,9 +59,9 @@ func DSN(raw string) string {
 	return out.String()
 }
 
-// conninfoValue finds the original value span and checks the decoded bytes
-// for embedded assignments or userinfo without allocating a decoded string.
-func conninfoValue(raw string) (end int, embedded bool, valid bool) {
+// conninfoValue finds the value span and checks decoded bytes for embedded
+// assignments, userinfo, and ambiguous quoting or separators.
+func conninfoValue(raw string, secret bool) (end int, embedded bool, valid bool) {
 	quoted := len(raw) > 0 && raw[0] == '\''
 	i := 0
 	if quoted {
@@ -72,6 +81,9 @@ func conninfoValue(raw string) (end int, embedded bool, valid bool) {
 			}
 			c = raw[i]
 		}
+		if !quoted && (c == '"' || !secret && c == ';') {
+			return i, embedded, false
+		}
 		embedded = embedded || c == '=' || c == '@'
 		i++
 	}
@@ -80,6 +92,19 @@ func conninfoValue(raw string) (end int, embedded bool, valid bool) {
 
 func skipConninfoSpace(raw string, i int) int {
 	for i < len(raw) && isConninfoSpace(raw[i]) {
+		i++
+	}
+	return i
+}
+
+func startsWithAssignment(raw string) bool {
+	keyEnd := skipConninfoKey(raw, 0)
+	i := skipConninfoSpace(raw, keyEnd)
+	return keyEnd != 0 && i < len(raw) && raw[i] == '='
+}
+
+func skipConninfoKey(raw string, i int) int {
+	for i < len(raw) && isConninfoKeyByte(raw[i]) {
 		i++
 	}
 	return i

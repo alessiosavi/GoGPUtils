@@ -18,9 +18,11 @@ func FuzzURL(f *testing.F) {
 		{"https://a%%6cice:%s@example.test/a%%2fb?mode=keep#anchor", "https://a%6cice:REDACTED@example.test/a%2fb?mode=keep#anchor", true},
 		{"//%s@example.test/p?keep=a+b", "//REDACTED@example.test/p?keep=a+b", false},
 		{"/p?keep=%%2b;%%70assword=%s&&k=a=b", "/p?keep=%2b;%70assword=REDACTED&&k=a=b", true},
-		{"/p?key=%s;keep=1#key=public", "/p?key=REDACTED;keep=1#key=public", false},
+		{"/p?key=%s&keep=1#key=public", "/p?key=REDACTED&keep=1#key=public", false},
 		{"/p?keep=one#keep=two&token=%s", "/p?keep=one#keep=two&token=REDACTED", true},
 		{"data:%s", "data:REDACTED", false},
+		{"/p?keep=1;token=prefix;%s&next=keep", "/p?keep=1;token=REDACTED&next=keep", true},
+		{"/p;key=keep;token2=%s/next", "/p;key=keep;token2=REDACTED/next", true},
 	}
 	for i := range cases {
 		f.Add(i, []byte{byte(i), 0x80})
@@ -28,8 +30,13 @@ func FuzzURL(f *testing.F) {
 	f.Add(0, []byte("https://a:%xx@[::1"))
 	f.Add(1, []byte("/a#%xx=fixture"))
 	f.Add(2, []byte{})
+	f.Add(3, []byte("?token=REDACTED;fixture&next=keep"))
+	f.Add(4, []byte("https:////app:fixture@example.test/path"))
 	f.Fuzz(func(t *testing.T, index int, data []byte) {
-		_ = redact.URL(string(data)) // Arbitrary bytes must not panic.
+		safe := redact.URL(string(data))
+		if again := redact.URL(safe); again != safe {
+			t.Errorf("URL(%q) = %q on the second pass", safe, again)
+		}
 		test := cases[uint(index)%uint(len(cases))]
 		secret := fuzzSecret(data)
 		value := secret
@@ -55,8 +62,10 @@ func FuzzDSN(f *testing.F) {
 		{"host= password=%s dbname=app", "host= REDACTED dbname=app"},
 		{"host=pass\\=%s dbname=app", "host=REDACTED dbname=app"},
 		{"host='user:%s@db' dbname=app", "host=REDACTED dbname=app"},
-		{"application_name=\"probe password=%s\" dbname=app", "application_name=\"probe password=REDACTED dbname=app"},
+		{"application_name=\"probe password=%s\" dbname=app", "REDACTED"},
 		{"postgres://a:%s@db.example/app?mode=keep", "postgres://a:REDACTED@db.example/app?mode=keep"},
+		{"postgres://a:123#%s@db.example/app", "REDACTED"},
+		{"password='%s'port=5432", "password=REDACTED port=5432"},
 	}
 	for i := range cases {
 		f.Add(i, []byte{byte(i), 0x80})
@@ -64,8 +73,13 @@ func FuzzDSN(f *testing.F) {
 	f.Add(0, []byte("host=db pass='\\"))
 	f.Add(1, []byte("localhost = "))
 	f.Add(2, []byte{})
+	f.Add(3, []byte("password='fixture'port=5432"))
+	f.Add(4, []byte(`Server=db;Password="prefix suffix=fixture"`))
 	f.Fuzz(func(t *testing.T, index int, data []byte) {
-		_ = redact.DSN(string(data)) // Arbitrary bytes must not panic.
+		safe := redact.DSN(string(data))
+		if again := redact.DSN(safe); again != safe {
+			t.Errorf("DSN(%q) = %q on the second pass", safe, again)
+		}
 		test := cases[uint(index)%uint(len(cases))]
 		secret := fuzzSecret(data)
 		got := redact.DSN(fmt.Sprintf(test.template, secret))

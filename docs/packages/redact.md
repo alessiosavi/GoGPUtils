@@ -49,15 +49,23 @@ fmt.Println(redact.URL("https://app:fixture@example.test/api?limit=5"))
 ```
 
 `URL` keeps the username when userinfo includes a password and replaces a
-lone userinfo value with the marker. It splits queries on `&` and `;` and
-decodes each name before matching. Recognized names, undecodable names, and
-the exact decoded query name `key` have their values replaced.
+lone userinfo value with the marker. Query names start after `&` or `;` and
+are decoded individually. For recognized names, undecodable names, and the
+exact decoded query name `key`, the value is replaced through the next `&`
+or the end of the query. This can remove text after a semicolon because some
+parsers keep semicolons inside the value. Every repeated name is checked.
 
-Fragments with a literal `=` use the same pair rules with the ordinary
-credential name matcher. Other fragments remain as supplied. The function
-preserves the original bytes and order of untouched fields. If `net/url`
-rejects the URL, including a malformed fragment escape, the result is the
-marker. Opaque URLs retain the scheme followed by the marker.
+The pair rules also apply to parameters after the first `;` of each path
+segment and to fragments that contain a literal `=`. In those positions
+the name `key` has no special treatment. Segment names, other fragments,
+and untouched fields keep their original bytes and order.
+
+`URL` returns the marker when `net/url` rejects the reference, including
+malformed fragment escapes. The marker also replaces schemeless inputs
+that start with an assignment such as `host=db`, and URLs whose scheme has
+an empty host with `@` in the remainder or a path starting with `//`.
+Rooted paths such as `/assets/build=abc` keep their segment names. Opaque
+URLs retain the scheme followed by the marker.
 
 ## PostgreSQL connection strings
 
@@ -67,22 +75,31 @@ fmt.Println(redact.DSN("host=db.example dbname=app password='fixture'"))
 ```
 
 `DSN` applies `URL` rules to strings that start with a scheme and `://`.
-It reads other inputs as libpq keyword/value strings. This syntax supports
-single-quoted values and backslash escapes. A semicolon or double quote in an
-unquoted value is an ordinary byte. Unknown keywords are accepted if their
-syntax is valid.
+A literal `#` in a DSN URL yields the marker because libpq can treat it as
+part of a password. Percent-encoded socket hosts, multi-host URLs, and
+trailing backslashes also yield the marker, which discards public fields
+along with credentials.
+
+Keyword/value parsing follows libpq syntax, including single-quoted values
+and backslash escapes. Unknown keywords with valid syntax are accepted.
+Any double quote in an unquoted value, or a semicolon in an unquoted
+non-secret value, yields the marker for the whole input. This also covers
+ambiguous strings from dialects such as ADO. Invalid syntax yields the
+marker.
 
 Recognized credential values are replaced. Values containing a decoded `=`
-or `@` are also replaced, including their surrounding quotes, to cover
-embedded assignments and userinfo. Invalid syntax yields the marker.
-Keyword/value parsing is specific to libpq.
+or `@` are also replaced, including surrounding quotes, to cover embedded
+assignments and userinfo. That rule also redacts public values such as
+`options=-csearch_path=a`.
 
 ## Recognized credential names
 
 `IsSecretKey` lowercases the name and examines segments delimited by
 non-alphanumeric characters or transitions from lowercase to uppercase.
 It matches credential terms such as `password`, `secret`, and `accesskey`
-across the joined segments and terms such as `token`, `auth`, and
-`signature` in the final segment. Name-based redaction covers recognized
-names only. A matching name such as `credential_rate_limit_per_minute` can
-also have a public value that is redacted.
+across the joined segments. In the final segment it ignores trailing digits
+and matches the suffixes `token`, `signature`, `cookie`, `authorization`,
+and `pwd`, or the whole segment `pass`, `auth`, `sig`, `jwt`, or `bearer`.
+Name-based redaction covers recognized names only. A matching name such as
+`credential_rate_limit_per_minute` can also have a public value that is
+redacted.

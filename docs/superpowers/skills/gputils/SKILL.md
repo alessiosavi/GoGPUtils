@@ -1,6 +1,6 @@
 ---
 name: gputils-reference
-description: Use when writing Go code that needs slice operations, string manipulation, math utilities, file I/O, encryption, random generation, collections, in-memory caching, text normalization, JSON-LD extraction from HTML, retry timing, or fetching untrusted URLs safely. Triggers when asked to write generic helper functions, data transformations, or common algorithmic utilities in Go.
+description: Use when writing Go code that needs slice operations, string manipulation, math utilities, file I/O, encryption, random generation, collections, in-memory caching, text normalization, JSON-LD extraction from HTML, credential redaction, config sanitization, retry timing, or fetching untrusted URLs safely. Triggers when asked to write generic helper functions, data transformations, or common algorithmic utilities in Go.
 ---
 
 # GoGPUtils Reference

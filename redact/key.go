@@ -25,9 +25,15 @@ func IsSecretKey(key string) bool {
 	}
 
 	normalized := joined.String()
-	switch normalized[lastSegment:] {
-	case "token", "pwd", "pass", "auth", "authorization", "cookie", "signature", "sig", "jwt", "bearer":
+	last := strings.TrimRightFunc(normalized[lastSegment:], unicode.IsDigit)
+	switch last {
+	case "pass", "auth", "sig", "jwt", "bearer":
 		return true
+	}
+	for _, suffix := range [...]string{"token", "signature", "cookie", "authorization", "pwd"} {
+		if strings.HasSuffix(last, suffix) {
+			return true
+		}
 	}
 	for _, term := range [...]string{
 		"password", "passwd", "passphrase", "secret", "credential",
