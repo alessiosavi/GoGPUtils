@@ -168,8 +168,13 @@ func formatBlock(payload []byte, maxDepth int) (jsontext.Value, Reason) {
 	maxDepth = min(maxDepth, 10_000)
 	for {
 		if dec.StackDepth() == maxDepth {
-			if kind := dec.PeekKind(); kind == '{' || kind == '[' {
-				return nil, TooDeep
+			parent, length := dec.StackIndex(maxDepth)
+			// A container can start an array element or an object value.
+			// In an object, an even token count means the next token must be a name or the end.
+			if parent == '[' || length%2 != 0 {
+				if kind := dec.PeekKind(); kind == '{' || kind == '[' {
+					return nil, TooDeep
+				}
 			}
 		}
 		if _, err := dec.ReadToken(); err != nil {

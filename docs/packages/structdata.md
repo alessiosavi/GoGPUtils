@@ -93,11 +93,13 @@ of returned nodes. `Stats.Skipped` has an entry for each observed skip reason.
 
 Pages without a literal `ld+json` marker bypass HTML tokenization. A page
 whose only markers encode characters as HTML entities can be missed. The
-tokenizer tracks `svg` and `math` nesting for self-closing scripts. HTML
-integration points such as `foreignObject` and MathML `mtext` are beyond
-this model. The JSON parsing limits apply after HTML tokenization. On a
-matching page, the tokenizer can buffer a large token, including an unrelated
-script.
+tokenizer tracks `svg` and `math` nesting for CDATA in foreign scripts and
+styles and for self-closing foreign scripts. HTML breakout start tags inside
+foreign content restore HTML tokenization. Use CDATA for literal markup such
+as `</script>` inside a foreign script's JSON strings. HTML integration points
+such as `foreignObject` and MathML `mtext` are beyond this model. The JSON
+parsing limits apply after HTML tokenization. On a matching page, the
+tokenizer can buffer a large token, including an unrelated script.
 
 Extraction is local. It covers JSON-LD embedded in script elements. Context
 expansion, reference or URL resolution, microdata, RDFa, and OpenGraph are

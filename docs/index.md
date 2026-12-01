@@ -5,7 +5,7 @@ nav_order: 1
 
 # GoGPUtils
 
-A collection of well-tested, idiomatic Go utilities for common programming tasks. Most utility packages use only the standard library; `stringutil` and `textnorm` also use `golang.org/x/text` for Unicode text processing, and `aws` packages use the AWS SDK v2.
+A collection of well-tested, idiomatic Go utilities for common programming tasks. Most utility packages use only the standard library. The `stringutil` and `textnorm` packages use `golang.org/x/text` for Unicode text processing, `structdata` uses `golang.org/x/net/html` for HTML tokenization, and the `aws` packages use the AWS SDK v2.
 
 [![CI](https://github.com/alessiosavi/GoGPUtils/actions/workflows/ci.yml/badge.svg)](https://github.com/alessiosavi/GoGPUtils/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/alessiosavi/GoGPUtils.svg)](https://pkg.go.dev/github.com/alessiosavi/GoGPUtils)
@@ -29,7 +29,7 @@ Requires Go 1.27.1 or later.
 - **Errors over panics**: All functions return errors instead of panicking
 - **Zero global state**: No singletons; all state is explicit
 - **Generic when useful**: Uses generics to reduce duplication without over-abstraction
-- **Minimal dependencies**: Utilities use the standard library, with `golang.org/x/text` for Unicode text processing; AWS helpers use the AWS SDK v2
+- **Minimal dependencies** use the standard library, `golang.org/x/text` for Unicode processing, `golang.org/x/net/html` for HTML tokenization, and the AWS SDK v2 for AWS helpers
 - **Context-aware**: Blocking operations accept `context.Context`
 
 ## Package Architecture
@@ -47,8 +47,9 @@ graph TB
         CA[cache]
     end
 
-    subgraph Text[Text Processing]
+    subgraph Text[Text and HTML Processing]
         TN[textnorm]
+        SD[structdata]
         MH[minhash]
         SW[textnorm/stopwords]
     end
@@ -73,7 +74,7 @@ graph TB
 
 ## Package Dependency Graph
 
-The core and text packages import no other GoGPUtils package: `stringutil` and `textnorm` use `golang.org/x/text`, and the rest use only the standard library. The AWS service packages import the shared `aws` package. The diagram shows dependencies between local packages, excluding tests:
+The core, text, and HTML packages import no other GoGPUtils package. The `stringutil` and `textnorm` packages use `golang.org/x/text`, `structdata` uses `golang.org/x/net/html`, and the rest use only the standard library. The AWS service packages import the shared `aws` package. The diagram shows dependencies between local packages, excluding tests.
 
 ```mermaid
 graph LR
@@ -105,6 +106,7 @@ graph LR
 | [`sliceutil`](packages/sliceutil.md)   | Generic slice operations (filter, map, reduce, chunk, etc.)          | None                      |
 | [`stringutil`](packages/stringutil.md) | String manipulation and similarity algorithms                        | `golang.org/x/text`       |
 | [`textnorm`](packages/textnorm.md)     | Deterministic text normalization pipelines                           | `golang.org/x/text`       |
+| [`structdata`](packages/structdata.md) | Lossless JSON-LD extraction from HTML                                | `golang.org/x/net/html`   |
 | [`minhash`](packages/minhash.md) | Deterministic MinHash and LSH for near-duplicate text | None |
 | [`mathutil`](packages/mathutil.md)     | Mathematical and statistical operations                              | None                      |
 | [`fileutil`](packages/fileutil.md)     | File system operations with proper error handling                    | None                      |

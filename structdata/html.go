@@ -46,6 +46,15 @@ func scriptBlocks(body []byte) iter.Seq2[[]byte, bool] {
 				return
 			case html.StartTagToken, html.SelfClosingTagToken:
 				name, hasAttrs := tokenizer.TagName()
+				if foreignDepth > 0 {
+					if breaksOutOfForeignContent(string(name), tokenizer, hasAttrs) {
+						foreignDepth = 0
+						tokenizer.AllowCDATA(false)
+					} else {
+						// Foreign scripts and styles can contain CDATA with literal end tags.
+						tokenizer.NextIsNotRawText()
+					}
+				}
 				switch string(name) {
 				case "svg", "math":
 					if token == html.StartTagToken {
@@ -53,9 +62,11 @@ func scriptBlocks(body []byte) iter.Seq2[[]byte, bool] {
 						tokenizer.AllowCDATA(true)
 					}
 				case "script":
-					if token == html.SelfClosingTagToken && foreignDepth > 0 {
-						tokenizer.NextIsNotRawText()
-					} else if hasJSONLDType(tokenizer, hasAttrs) {
+					// A tag inside a foreign payload must leave its starting offset intact.
+					if scriptStart >= 0 || (token == html.SelfClosingTagToken && foreignDepth > 0) {
+						continue
+					}
+					if hasJSONLDType(tokenizer, hasAttrs) {
 						scriptStart = offset
 					}
 				}
@@ -80,6 +91,28 @@ func scriptBlocks(body []byte) iter.Seq2[[]byte, bool] {
 			}
 		}
 	}
+}
+
+// breaksOutOfForeignContent follows the HTML spec's start-tag list.
+// https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
+func breaksOutOfForeignContent(name string, tokenizer *html.Tokenizer, more bool) bool {
+	switch name {
+	case "b", "big", "blockquote", "body", "br", "center", "code", "dd", "div", "dl", "dt",
+		"em", "embed", "h1", "h2", "h3", "h4", "h5", "h6", "head", "hr", "i", "img", "li",
+		"listing", "menu", "meta", "nobr", "ol", "p", "pre", "ruby", "s", "small", "span",
+		"strong", "strike", "sub", "sup", "table", "tt", "u", "ul", "var":
+		return true
+	case "font":
+		for more {
+			var attr []byte
+			attr, _, more = tokenizer.TagAttr()
+			switch string(attr) {
+			case "color", "face", "size":
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func hasJSONLDType(tokenizer *html.Tokenizer, more bool) bool {

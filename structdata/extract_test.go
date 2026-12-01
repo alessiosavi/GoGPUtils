@@ -85,6 +85,20 @@ func TestExtractScripts(t *testing.T) {
 			want + "</script>" + script("{}"), blocks: 2, want: []string{want, "{}"}},
 		{name: "foreign CDATA ignored", body: "<svg><![CDATA[" + script("{}") + "]]></svg>" +
 			script(want), blocks: 1, want: []string{want}},
+		{name: "SVG script CDATA", body: "<svg>" + script(`<![CDATA[{"value":"</script> &amp;"}]]>`) + "</svg>" +
+			script(want), blocks: 2, want: []string{`{"value":"</script> &amp;"}`, want}},
+		{name: "SVG script retains raw payload", body: "<svg>" + script(`{"value":"<script type='application/ld+json'>"}`) + "</svg>",
+			blocks: 1, want: []string{`{"value":"<script type='application/ld+json'>"}`}},
+		{name: "SVG style CDATA", body: "<svg><style><![CDATA[</style>" +
+			script(`{"phantom":true}`) + "]]></style></svg>" + script(want), blocks: 1, want: []string{want}},
+		{name: "HTML breakout from unclosed SVG", body: `<svg><g><p>HTML</p><script type="application/ld+json" />` +
+			want + "</script>", blocks: 1, want: []string{want}},
+		{name: "HTML breakout from nested foreign content", body: `<svg><math><br /><style>` + script("{}") +
+			`</style><script type="application/ld+json" />` + want + "</script>", blocks: 1, want: []string{want}},
+		{name: "font color breaks out", body: `<math><font data-x="x" COLOR=""><script type="application/ld+json" />` +
+			want + "</script>", blocks: 1, want: []string{want}},
+		{name: "font with unrelated attribute stays foreign", body: `<svg><font id="x"><script type="application/ld+json" />` +
+			"</font></svg>" + script(want), blocks: 1, want: []string{want}},
 		{name: "non-candidates", body: `<script type="application/javascript">ld+json</script>` +
 			`<script type="application/ld+jsonx">{}</script><script data-type="application/ld+json">{}</script>` +
 			`<script type="application/ld+jſon">{}</script>` +
@@ -219,6 +233,9 @@ func TestExtractLimits(t *testing.T) {
 		{"wrappers counted before stripping", script("<!--{}-->"), structdata.Limits{BlockBytes: 8}, 1, structdata.TooLarge, 1, nil},
 		{"depth at limit", script(`[{"x":[]}]`), structdata.Limits{Depth: 3}, 1, "", 0, []string{`{"x":[]}`}},
 		{"depth over limit", script(`[{"x":[]}]`) + script("{}"), structdata.Limits{Depth: 2}, 2, structdata.TooDeep, 1, []string{"{}"}},
+		{"depth over limit in object value", script(`{"x":[]}`), structdata.Limits{Depth: 1}, 1, structdata.TooDeep, 1, nil},
+		{"object in first name position", script(`{{}}`), structdata.Limits{Depth: 1}, 1, structdata.Malformed, 1, nil},
+		{"array in later name position", script(`{"x":0,[]}`), structdata.Limits{Depth: 1}, 1, structdata.Malformed, 1, nil},
 		{"zero limits", script("{}"), structdata.Limits{}, 1, "", 0, []string{"{}"}},
 		{"negative limits", script("{}"), structdata.Limits{Blocks: -1, BlockBytes: -1, TotalBytes: -1, Depth: -1}, 1, "", 0, []string{"{}"}},
 	} {
