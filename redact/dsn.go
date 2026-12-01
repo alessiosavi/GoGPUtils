@@ -7,11 +7,14 @@ import (
 
 // DSN redacts recognized credentials in a PostgreSQL URL or libpq
 // keyword/value connection string. It returns Marker for invalid or ambiguous
-// syntax, including fragments in PostgreSQL URLs. Keyword/value strings also
-// redact any value containing a decoded '=' or '@'.
+// syntax, including a raw '#' anywhere in a URL or a raw '@' outside its
+// authority. Keyword/value strings also redact any value containing a decoded
+// '=' or '@'.
 func DSN(raw string) string {
-	if scheme, _, found := strings.Cut(raw, "://"); found && isURLScheme(scheme) {
-		if strings.Contains(raw, "#") || strings.HasSuffix(raw, `\`) {
+	if scheme, rest, found := strings.Cut(raw, "://"); found && isURLScheme(scheme) {
+		// libpq can find userinfo past the authority boundary that net/url uses.
+		_, remainder := splitURLAuthority(rest)
+		if strings.ContainsAny(remainder, "#@") || strings.HasSuffix(raw, `\`) {
 			return Marker
 		}
 		parsed, err := url.Parse(raw)
@@ -98,9 +101,10 @@ func skipConninfoSpace(raw string, i int) int {
 }
 
 func startsWithAssignment(raw string) bool {
-	keyEnd := skipConninfoKey(raw, 0)
+	keyStart := skipConninfoSpace(raw, 0)
+	keyEnd := skipConninfoKey(raw, keyStart)
 	i := skipConninfoSpace(raw, keyEnd)
-	return keyEnd != 0 && i < len(raw) && raw[i] == '='
+	return keyEnd != keyStart && i < len(raw) && raw[i] == '='
 }
 
 func skipConninfoKey(raw string, i int) int {

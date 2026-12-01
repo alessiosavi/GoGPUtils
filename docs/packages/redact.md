@@ -62,8 +62,12 @@ and untouched fields keep their original bytes and order.
 
 `URL` returns the marker when `net/url` rejects the reference, including
 malformed fragment escapes. The marker also replaces schemeless inputs
-that start with an assignment such as `host=db`, and URLs whose scheme has
-an empty host with `@` in the remainder or a path starting with `//`.
+that start with an assignment such as `host=db`, including after leading
+whitespace. A reference with a scheme and an empty host yields the marker
+when it contains `@` after the scheme or its path starts with `//`. A
+schemeless reference with an empty host and an `@` anywhere yields the
+marker when it starts with at least two slashes or backslashes in any
+combination.
 Rooted paths such as `/assets/build=abc` keep their segment names. Opaque
 URLs retain the scheme followed by the marker.
 
@@ -75,10 +79,12 @@ fmt.Println(redact.DSN("host=db.example dbname=app password='fixture'"))
 ```
 
 `DSN` applies `URL` rules to strings that start with a scheme and `://`.
-A literal `#` in a DSN URL yields the marker because libpq can treat it as
-part of a password. Percent-encoded socket hosts, multi-host URLs, and
-trailing backslashes also yield the marker, which discards public fields
-along with credentials.
+A literal `#` anywhere in a DSN URL or a literal `@` outside its authority
+yields the marker because libpq can scan for userinfo beyond the authority
+boundary used by `net/url`. A percent-encoded socket host or a host list
+in the URI authority also yields the marker, as does a trailing backslash.
+Query host overrides such as `?host=h1,h2` and `?host=%2Fvar%2Frun%2Fpostgresql`
+follow the query pair rules and retain their original bytes.
 
 Keyword/value parsing follows libpq syntax, including single-quoted values
 and backslash escapes. Unknown keywords with valid syntax are accepted.

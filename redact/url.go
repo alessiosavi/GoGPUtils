@@ -21,23 +21,23 @@ func redactURL(raw string, parsed *url.URL) string {
 	schemeEnd := 0
 	if parsed.Scheme != "" {
 		schemeEnd = len(parsed.Scheme) + 1
-	} else if startsWithAssignment(raw) {
+	} else if startsWithAssignment(raw) ||
+		parsed.Host == "" && strings.Contains(raw, "@") && len(raw)-len(strings.TrimLeft(raw, `/\`)) >= 2 {
 		return Marker
 	}
 	if parsed.Opaque != "" {
 		return raw[:schemeEnd] + Marker
 	}
 
-	head, fragment, hasFragment := strings.Cut(raw, "#")
-	address, query, hasQuery := strings.Cut(head, "?")
-	prefix, path := address[:schemeEnd], address[schemeEnd:]
+	prefix, remainder := raw[:schemeEnd], raw[schemeEnd:]
 	authority := ""
 	// Match net/url's authority boundary while keeping the original bytes.
-	if strings.HasPrefix(path, "//") && (schemeEnd != 0 || !strings.HasPrefix(path, "///")) {
-		authority, _, _ = strings.Cut(path[2:], "/")
-		prefix = address[:schemeEnd+2]
-		path = path[2+len(authority):]
+	if strings.HasPrefix(remainder, "//") && (schemeEnd != 0 || !strings.HasPrefix(remainder, "///")) {
+		authority, remainder = splitURLAuthority(remainder[2:])
+		prefix = raw[:schemeEnd+2]
 	}
+	head, fragment, hasFragment := strings.Cut(remainder, "#")
+	path, query, hasQuery := strings.Cut(head, "?")
 	if schemeEnd != 0 && parsed.Host == "" && (strings.Contains(raw[schemeEnd:], "@") || strings.HasPrefix(path, "//")) {
 		return Marker
 	}
@@ -69,6 +69,14 @@ func redactURL(raw string, parsed *url.URL) string {
 		out.WriteString(safeFragment)
 	}
 	return out.String()
+}
+
+// splitURLAuthority takes the raw bytes after the two authority slashes.
+func splitURLAuthority(raw string) (authority, remainder string) {
+	if end := strings.IndexAny(raw, "/?#"); end >= 0 {
+		return raw[:end], raw[end:]
+	}
+	return raw, ""
 }
 
 // The parser has already validated the authority. Keep the original encoding

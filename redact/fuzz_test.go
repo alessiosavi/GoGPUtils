@@ -75,10 +75,24 @@ func FuzzDSN(f *testing.F) {
 	f.Add(2, []byte{})
 	f.Add(3, []byte("password='fixture'port=5432"))
 	f.Add(4, []byte(`Server=db;Password="prefix suffix=fixture"`))
+	f.Add(5, []byte("postgres://app:123/fixture@db.example/app"))
+	f.Add(6, []byte("postgres://app:123?fixture@db.example/app"))
 	f.Fuzz(func(t *testing.T, index int, data []byte) {
-		safe := redact.DSN(string(data))
+		raw := string(data)
+		safe := redact.DSN(raw)
 		if again := redact.DSN(safe); again != safe {
 			t.Errorf("DSN(%q) = %q on the second pass", safe, again)
+		}
+		if parsed, err := url.Parse(raw); err == nil && parsed.Scheme != "" && strings.HasPrefix(raw[len(parsed.Scheme):], "://") {
+			// Parse preserves the original path in RawPath when it differs
+			// from the path's default escaping, which leaves '@' literal.
+			path := parsed.RawPath
+			if path == "" {
+				path = parsed.Path
+			}
+			if (strings.Contains(path, "@") || strings.Contains(parsed.RawQuery, "@")) && safe != redact.Marker {
+				t.Errorf("DSN(%q) = %q, want Marker for raw @ outside the authority", raw, safe)
+			}
 		}
 		test := cases[uint(index)%uint(len(cases))]
 		secret := fuzzSecret(data)
