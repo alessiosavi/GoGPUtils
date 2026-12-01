@@ -7,17 +7,24 @@ import (
 
 // URL redacts userinfo and recognized credential parameters in the path,
 // query, and fragment of a URL reference. Unparseable references, ambiguous
-// authorities, and schemeless assignments become Marker. Opaque URLs retain
-// the scheme followed by Marker.
+// authorities, and schemeless assignments become Marker. For schemes other
+// than http, https, ws, wss, and ftp (case-insensitive), a literal '#' anywhere
+// or a literal '@' outside the authority also yields Marker. Opaque URLs that
+// pass these checks retain the scheme followed by Marker.
 func URL(raw string) string {
 	parsed, err := url.Parse(raw)
 	if err != nil {
 		return Marker
 	}
-	return redactURL(raw, parsed)
+	switch parsed.Scheme {
+	case "", "http", "https", "ws", "wss", "ftp":
+		return redactURL(raw, parsed, false)
+	default:
+		return redactURL(raw, parsed, true)
+	}
 }
 
-func redactURL(raw string, parsed *url.URL) string {
+func redactURL(raw string, parsed *url.URL, strict bool) string {
 	schemeEnd := 0
 	if parsed.Scheme != "" {
 		schemeEnd = len(parsed.Scheme) + 1
@@ -25,16 +32,19 @@ func redactURL(raw string, parsed *url.URL) string {
 		parsed.Host == "" && strings.Contains(raw, "@") && len(raw)-len(strings.TrimLeft(raw, `/\`)) >= 2 {
 		return Marker
 	}
-	if parsed.Opaque != "" {
-		return raw[:schemeEnd] + Marker
-	}
-
 	prefix, remainder := raw[:schemeEnd], raw[schemeEnd:]
 	authority := ""
 	// Match net/url's authority boundary while keeping the original bytes.
 	if strings.HasPrefix(remainder, "//") && (schemeEnd != 0 || !strings.HasPrefix(remainder, "///")) {
 		authority, remainder = splitURLAuthority(remainder[2:])
 		prefix = raw[:schemeEnd+2]
+	}
+	// Other parsers can find userinfo past the authority boundary net/url uses.
+	if strict && strings.ContainsAny(remainder, "#@") {
+		return Marker
+	}
+	if parsed.Opaque != "" {
+		return prefix + Marker
 	}
 	head, fragment, hasFragment := strings.Cut(remainder, "#")
 	path, query, hasQuery := strings.Cut(head, "?")

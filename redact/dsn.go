@@ -11,17 +11,15 @@ import (
 // authority. Keyword/value strings also redact any value containing a decoded
 // '=' or '@'.
 func DSN(raw string) string {
-	if scheme, rest, found := strings.Cut(raw, "://"); found && isURLScheme(scheme) {
-		// libpq can find userinfo past the authority boundary that net/url uses.
-		_, remainder := splitURLAuthority(rest)
-		if strings.ContainsAny(remainder, "#@") || strings.HasSuffix(raw, `\`) {
+	if scheme, _, found := strings.Cut(raw, "://"); found && isURLScheme(scheme) {
+		if strings.HasSuffix(raw, `\`) {
 			return Marker
 		}
 		parsed, err := url.Parse(raw)
 		if err != nil || strings.Contains(parsed.Host, ",") && !strings.HasPrefix(parsed.Host, "[") {
 			return Marker
 		}
-		return redactURL(raw, parsed)
+		return redactURL(raw, parsed, true)
 	}
 
 	var out strings.Builder

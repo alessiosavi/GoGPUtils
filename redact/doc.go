@@ -7,8 +7,11 @@
 // pointers and memory dumps can also expose it.
 //
 // URL redacts userinfo and recognized names in queries, path parameters,
-// and key/value fragments. DSN handles PostgreSQL URLs and libpq
-// keyword/value connection strings. Their name-based guarantees cover
-// recognized names only. The literal name "key" is also redacted in URL
-// queries. Malformed or ambiguous structured input becomes Marker.
+// and key/value fragments. For schemes other than http, https, ws, wss, and
+// ftp (case-insensitive), URL returns Marker for a literal '#' anywhere or a
+// literal '@' outside the authority. DSN handles PostgreSQL URLs with the
+// same rule for every scheme and also accepts libpq keyword/value connection
+// strings. Their name-based guarantees cover recognized names only. The
+// literal name "key" is also redacted in URL queries. Malformed or ambiguous
+// structured input becomes Marker.
 package redact

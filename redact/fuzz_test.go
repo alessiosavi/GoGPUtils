@@ -23,6 +23,12 @@ func FuzzURL(f *testing.F) {
 		{"data:%s", "data:REDACTED", false},
 		{"/p?keep=1;token=prefix;%s&next=keep", "/p?keep=1;token=REDACTED&next=keep", true},
 		{"/p;key=keep;token2=%s/next", "/p;key=keep;token2=REDACTED/next", true},
+		{"postgresql://app:12#%s@db.example/app", redact.Marker, false},
+		{"POSTGRESQL://app:12?%s@db.example/app", redact.Marker, true},
+		{"postgresql://db.example/app?password=12#%s&sslmode=require", redact.Marker, false},
+		{"redis://app:12/%s@cache.example/0", redact.Marker, false},
+		{"amqp://app:%s@queue.example/vhost%%40replica?mode=keep", "amqp://app:REDACTED@queue.example/vhost%40replica?mode=keep", true},
+		{"HTTPS://app:%s@example.test/path@replica#anchor", "HTTPS://app:REDACTED@example.test/path@replica#anchor", false},
 	}
 	for i := range cases {
 		f.Add(i, []byte{byte(i), 0x80})

@@ -32,6 +32,8 @@ func TestDSN(t *testing.T) {
 		{"url-comma-in-userinfo-and-path", "postgresql://app:prefix,fixture@db.example/a,b", "postgresql://app:REDACTED@db.example/a,b"},
 		{"url-trailing-backslash", `postgresql://app:fixture@db.example/app\`, "REDACTED"},
 		{"scheme-syntax", "A+b-9.0://app:fixture@db.example/app", "A+b-9.0://app:REDACTED@db.example/app"},
+		{"web-scheme-fragment", "HTTPS://app:fixture@db.example/app#anchor", "REDACTED"},
+		{"web-scheme-at-in-path", "https://app:fixture@db.example/app@replica", "REDACTED"},
 		{"malformed-url", "postgres://app:fixture@[::1", "REDACTED"},
 		{"empty", "", ""},
 		{"whitespace", "\t \v\r\n\f", "\t \v\r\n\f"},
