@@ -7,3 +7,5 @@ fileutil LineTerminator.String # presentation method on an enum (constant switch
 cache EvictionReason.String # presentation method on an enum (constant switch)
 cache PanicError.Error # presentation method on an error type
 cache PanicError.Unwrap # presentation method on an error type
+netguard BlockedError.Error # presentation method on an error type
+netguard BlockedError.Unwrap # presentation method on an error type

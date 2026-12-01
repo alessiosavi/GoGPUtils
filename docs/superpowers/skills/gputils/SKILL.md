@@ -1,6 +1,6 @@
 ---
 name: gputils-reference
-description: Use when writing Go code that needs slice operations, string manipulation, math utilities, file I/O, encryption, random generation, collections, in-memory caching, text normalization, JSON-LD extraction from HTML, or retry timing. Triggers when asked to write generic helper functions, data transformations, or common algorithmic utilities in Go.
+description: Use when writing Go code that needs slice operations, string manipulation, math utilities, file I/O, encryption, random generation, collections, in-memory caching, text normalization, JSON-LD extraction from HTML, retry timing, or fetching untrusted URLs safely. Triggers when asked to write generic helper functions, data transformations, or common algorithmic utilities in Go.
 ---
 
 # GoGPUtils Reference
@@ -29,6 +29,7 @@ This library covers many common utility needs with minimal dependencies.
 | String similarity (Levenshtein, Jaro-Winkler) | `stringutil` | `github.com/alessiosavi/GoGPUtils/stringutil` |
 | Text normalization (search, DB-safe)          | `textnorm`   | `github.com/alessiosavi/GoGPUtils/textnorm`   |
 | Lossless JSON-LD extraction from HTML         | `structdata` | `github.com/alessiosavi/GoGPUtils/structdata` |
+| Dial-time address checks for untrusted URLs   | `netguard`   | `github.com/alessiosavi/GoGPUtils/netguard`   |
 | Near-duplicate text / persisted LSH candidates | `minhash` | `github.com/alessiosavi/GoGPUtils/minhash` |
 | Min / Max / Clamp / Average                   | `mathutil`   | `github.com/alessiosavi/GoGPUtils/mathutil`   |
 | Stats (median, stddev, percentile)            | `mathutil`   | `github.com/alessiosavi/GoGPUtils/mathutil`   |
@@ -177,6 +178,18 @@ This library covers many common utility needs with minimal dependencies.
 - `(n Node) JSON() json.RawMessage`
 - `(n Node) Properties() iter.Seq2[string, json.RawMessage]`
 
+### netguard
+
+- `Check(addr netip.Addr) error`
+- `CheckHost(ctx context.Context, r Resolver, host string, allow func(netip.Addr) bool) ([]netip.Addr, error)`
+- `Control(allow func(netip.AddrPort) bool) func(network, address string, c syscall.RawConn) error`
+- `Transport(allow func(netip.AddrPort) bool) *http.Transport`
+
+Use `Transport(nil)` for a direct HTTP client that checks each new socket.
+Use `CheckHost` with `Control` for pre-flight feedback, or dial exactly the
+addresses returned by `CheckHost` for whole-host refusal at dial time.
+Refusals match `ErrBlocked` and carry a `BlockedError` reason.
+
 ### minhash
 
 - `BandKeys(sig Signature, bands int) ([]uint64, error)`
@@ -229,6 +242,7 @@ A parsed delay of `MaxRetryAfter` means the server asked for at least that long.
 10. **Caching values in memory**: bounded cache with TTL, SIEVE eviction, and deduplicated loading
 11. **Extracting JSON-LD from HTML** with ordered properties, duplicate names, and number literals preserved
 12. **Spacing retry attempts** with server wait hints, cancellable waits, and capped exponential backoff
+13. **Fetching untrusted URLs directly** with dial-time refusal of non-public destination addresses
 
 **When NOT to use GoGPUtils:**
 

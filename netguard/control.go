@@ -1,0 +1,33 @@
+package netguard
+
+import (
+	"net/netip"
+	"strings"
+	"syscall"
+)
+
+// Control returns a [net.Dialer.Control] hook that checks each TCP or UDP
+// candidate address after resolution and before connecting. The optional
+// allow callback receives valid, zone-free, unmapped address-port pairs
+// refused by the address policy and may permit them.
+//
+// The hook runs for each new socket. A host with mixed records can still be
+// reached through an allowed address. For whole-host refusal, use [CheckHost]
+// in a custom dial function.
+func Control(allow func(netip.AddrPort) bool) func(network, address string, c syscall.RawConn) error {
+	return func(network, address string, _ syscall.RawConn) error {
+		if !strings.HasPrefix(network, "tcp") && !strings.HasPrefix(network, "udp") {
+			return &BlockedError{Reason: reasonNetwork}
+		}
+		target, err := netip.ParseAddrPort(address)
+		if err != nil {
+			return &BlockedError{Reason: reasonInvalid}
+		}
+
+		addr, reason := checkAddr(target.Addr())
+		if reason == "" || (allow != nil && reason.overridable() && allow(netip.AddrPortFrom(addr, target.Port()))) {
+			return nil
+		}
+		return &BlockedError{Addr: addr, Reason: reason}
+	}
+}

@@ -22,6 +22,7 @@ graph TB
         COL[collection]
         CA[cache]
         RET[retry]
+        NG[netguard]
     end
 
     subgraph Text["Text and HTML Processing"]
@@ -78,7 +79,7 @@ _Snapshot measured on 2026-07-05, before the `cache` package and the October 202
 ### Core Layer (stdlib only)
 
 The `collection`, `cache`, `sliceutil`, `mathutil`, `fileutil`, `cryptoutil`,
-`randutil`, and `retry` packages import only the Go standard library (excluding tests).
+`randutil`, `retry`, and `netguard` packages import only the Go standard library (excluding tests).
 
 `internal/constraints` defines numeric and ordered type constraints but currently has no importers.
 `mathutil` declares its own `Number`, `Integer`, and `Float` constraints;
@@ -266,7 +267,7 @@ These are the most complex areas:
 
 | Package  | External Dependencies   | Why                   |
 | -------- | ----------------------- | --------------------- |
-| Core (8) | 0                       | Standard library only |
+| Core (9) | 0                       | Standard library only |
 | stringutil, textnorm | 1 shared (`golang.org/x/text`) | Unicode text processing |
 | structdata | 1 (`golang.org/x/net/html`) | HTML tokenization for JSON-LD |
 | minhash | 0 | Deterministic near-duplicate detection |

@@ -23,6 +23,7 @@ Most of these packages use only the standard library; `stringutil` also uses `go
 | [collection](collection.md) | Data structures                    | Stack, Queue, Set, Binary Search Tree                                 |
 | [cache](cache.md)           | In-memory cache                    | SIEVE eviction, TTL, GetOrLoad, OnEvict, Stats, iteration             |
 | [retry](retry.md)           | Retry primitives                   | Retry-After parsing, cancellable waits, exponential backoff           |
+| [netguard](netguard.md)     | Dial-time address checks           | IP classification, whole-host DNS checks, direct HTTP transport       |
 
 ## Text and HTML Processing
 
@@ -71,6 +72,7 @@ graph TB
         COL[collection]
         CA[cache]
         RET[retry]
+        NG[netguard]
     end
 
     subgraph Text["Text and HTML Processing"]
