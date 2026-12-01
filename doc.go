@@ -28,6 +28,7 @@
 //   - structdata: Lossless JSON-LD extraction from HTML
 //   - minhash: Deterministic MinHash and LSH for near-duplicate text
 //   - cache: Generic in-memory cache (SIEVE eviction, TTL, deduplicated loading)
+//   - retry: HTTP Retry-After parsing, cancellable waits, and exponential backoff
 //   - aws: AWS SDK v2 helpers (S3, DynamoDB, SQS, SSM, Secrets Manager, Lambda)
 //
 // # Example Usage

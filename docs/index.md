@@ -45,6 +45,7 @@ graph TB
         C[cryptoutil]
         COL[collection]
         CA[cache]
+        RET[retry]
     end
 
     subgraph Text[Text and HTML Processing]
@@ -114,6 +115,7 @@ graph LR
 | [`randutil`](packages/randutil.md)     | Cryptographically secure random generation                           | None                      |
 | [`collection`](packages/collection.md) | Generic data structures (Stack, Queue, Set, BST)                     | None                      |
 | [`cache`](packages/cache.md)           | Generic in-memory cache (SIEVE eviction, TTL, deduplicated loading)  | None                      |
+| [`retry`](packages/retry.md)           | HTTP Retry-After parsing, cancellable waits, and exponential backoff | None                      |
 | [`aws`](aws/index.md)                  | AWS SDK v2 helpers (S3, DynamoDB, SQS, SSM, Secrets Manager, Lambda) | `aws-sdk-go-v2`           |
 
 ## Quick Start

@@ -22,6 +22,7 @@ Most of these packages use only the standard library; `stringutil` also uses `go
 | [randutil](randutil.md)     | Secure random generation           | Secure strings, IDs, choices, sequences                               |
 | [collection](collection.md) | Data structures                    | Stack, Queue, Set, Binary Search Tree                                 |
 | [cache](cache.md)           | In-memory cache                    | SIEVE eviction, TTL, GetOrLoad, OnEvict, Stats, iteration             |
+| [retry](retry.md)           | Retry primitives                   | Retry-After parsing, cancellable waits, exponential backoff           |
 
 ## Text and HTML Processing
 
@@ -69,6 +70,7 @@ graph TB
         CR[cryptoutil]
         COL[collection]
         CA[cache]
+        RET[retry]
     end
 
     subgraph Text["Text and HTML Processing"]

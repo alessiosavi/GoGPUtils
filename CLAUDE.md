@@ -48,7 +48,7 @@ CI runs the unit tests on the `go.mod` Go version and on stable Go, the unit tes
 
 Three dependency layers; keep them separate:
 
-- **Standard library only**: `sliceutil`, `mathutil`, `fileutil`, `cryptoutil`, `randutil`, `collection`, `cache`, `minhash`, `textnorm/stopwords`.
+- **Standard library only**: `sliceutil`, `mathutil`, `fileutil`, `cryptoutil`, `randutil`, `collection`, `cache`, `minhash`, `retry`, `textnorm/stopwords`.
 - **`golang.org/x/text`**: `stringutil` and `textnorm` only.
 - **AWS SDK v2**: `aws/...` only.
 
