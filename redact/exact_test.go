@@ -22,6 +22,8 @@ func TestExact(t *testing.T) {
 		{"percent case", []string{"zoé?"}, "left %7ao%c3%A9%3f right", "left REDACTED right"},
 		{"mixed byte forms", []string{"é"}, "left %c3\xa9 right", "left REDACTED right"},
 		{"JSON Unicode", []string{"é🧪/"}, `left \u00E9\uD83e\uDdea\/ right`, "left REDACTED right"},
+		{"JSON three-byte rune", []string{"雪"}, `left \u96EA right`, "left REDACTED right"},
+		{"malformed percent escape", []string{"@"}, "keep=%4G remove=%40", "keep=%4G remove=REDACTED"},
 		{"JSON short", []string{"\b\f\n\r\t\"\\/"}, `left \b\f\n\r\t\"\\\/ right`, "left REDACTED right"},
 		{"mixed forms", []string{"a b/é+🧪"}, `left a+\u0062\/%c3%A9%2b\ud83e\uddea right`, "left REDACTED right"},
 		{"invalid UTF-8", []string{"\xff"}, "left %Ff right", "left REDACTED right"},
@@ -40,6 +42,23 @@ func TestExact(t *testing.T) {
 				t.Errorf("Exact applied to %q = %q, want %q", test.input, got, test.want)
 			}
 		})
+	}
+}
+
+func TestExactDisjointMatchAllocations(t *testing.T) {
+	const size = 64 * 1024
+	line := strings.Repeat("fixture_", size/len("fixture_"))
+	apply := redact.Exact("fixture")
+	want := strings.Repeat(redact.Marker+"_", size/len("fixture_"))
+	allocated := testing.Benchmark(func(b *testing.B) {
+		for b.Loop() {
+			if got := apply(line); got != want {
+				b.Fatal("incorrect disjoint match output")
+			}
+		}
+	}).AllocedBytesPerOp()
+	if allocated > 3*size {
+		t.Errorf("Exact allocated %d B/op on %d input bytes, limit %d B/op", allocated, size, 3*size)
 	}
 }
 

@@ -3,6 +3,7 @@ package redact_test
 import (
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -159,6 +160,35 @@ func BenchmarkExact(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
 				apply(test.input)
+			}
+		})
+	}
+
+	var distinct, duplicates []string
+	for i := range 24 {
+		distinct = append(distinct, strings.Repeat("a", i+8)+strconv.Itoa(i))
+		duplicates = append(duplicates, strings.Repeat("a", 24)+"b")
+	}
+	for _, test := range []struct {
+		name, pattern string
+		secrets       []string
+	}{
+		{"plain-512-byte-secret", "info ", []string{strings.Repeat("a", 511) + "b"}},
+		{"dense-512-byte-secret", "a", []string{strings.Repeat("a", 511) + "b"}},
+		{"24-distinct-secrets", "a", distinct},
+		{"24-duplicate-secrets", "a", duplicates},
+		{"escape-dense", `a%61\u0061`, []string{strings.Repeat("a", 127) + "b"}},
+		{"disjoint-matches", "fixture_", []string{"fixture"}},
+		{"disjoint-expanding-matches", "x_", []string{"x"}},
+	} {
+		b.Run("case=4MiB-"+test.name, func(b *testing.B) {
+			const size = 4 * 1024 * 1024
+			input := strings.Repeat(test.pattern, (size+len(test.pattern)-1)/len(test.pattern))[:size]
+			apply := redact.Exact(test.secrets...)
+			b.SetBytes(size)
+			b.ReportAllocs()
+			for b.Loop() {
+				apply(input)
 			}
 		})
 	}

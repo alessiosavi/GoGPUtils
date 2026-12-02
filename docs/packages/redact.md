@@ -119,6 +119,17 @@ A single occurrence can mix these forms. Overlapping and touching matches
 produce one marker per contiguous region. Doubly encoded values are outside
 its scope. The marker and nearby bytes can spell a secret in the output.
 
+With a fixed set of secrets, `Exact` scans ordinary text in time linear in
+the input length. When candidate starts are dense, the worst-case time is
+proportional to the input length times the total length of the secrets.
+Bound untrusted bodies before calling `Exact`. For a body over the limit,
+suppress the whole field.
+
+In single-iteration 4 MiB benchmarks on an Apple M4 Pro, `Exact` scanned
+plain text with no candidate starts at 3.7 GB/s with a 512-byte secret.
+It scanned text with repeated percent and JSON escapes at 810 MB/s with a
+128-byte secret whose final byte was absent in all supported forms.
+
 ## Recognized credential names
 
 `IsSecretKey` lowercases the name and examines segments delimited by
