@@ -48,8 +48,9 @@ unspecified address can connect to the local host.
 `CheckHost(ctx, resolver, host, allow)` takes the host as returned by
 `url.URL.Hostname()`. It checks a literal directly and uses
 `LookupNetIP(ctx, "ip", host)` for a name. A nil resolver uses
-`net.DefaultResolver`. Any refused record refuses the whole host. A successful
-check returns the unmapped addresses in resolver order.
+`net.DefaultResolver`. Any record that stays refused after `allow` refuses the
+whole host. A successful check returns the unmapped addresses in resolver
+order.
 
 - For early user-visible errors, run `CheckHost` as a pre-flight and use
   `Control` to enforce the policy when the connection resolves the name again.
@@ -58,13 +59,30 @@ check returns the unmapped addresses in resolver order.
 
 The optional `CheckHost` callback accepts an address without a port. Both
 callbacks run only for a valid, zone-free address refused by the policy. They
-receive the address in unmapped form. Invalid addresses, zones, missing hosts
-or answers, and unsupported networks cannot be overridden.
+receive the address in unmapped form.
 
 Refusals match `errors.Is(err, netguard.ErrBlocked)`. Use `errors.As` with
 `*netguard.BlockedError` to inspect `Host`, `Addr`, and `Reason`. Resolver
 failures wrap the resolver's error. If that error matches `ErrBlocked`, the
-match is preserved and represents the resolver's own refusal.
+match is preserved and represents the resolver's own refusal. A nil context
+passed to `CheckHost` returns `netguard.ErrNilContext`.
+
+Compare `BlockedError.Reason` directly with these constants.
+
+| Constant | Value | Overridable by `allow` |
+| --- | --- | --- |
+| `netguard.ReasonInvalid` | `invalid` | No |
+| `netguard.ReasonZone` | `zone` | No |
+| `netguard.ReasonUnspecified` | `unspecified` | Yes |
+| `netguard.ReasonLoopback` | `loopback` | Yes |
+| `netguard.ReasonPrivate` | `private` | Yes |
+| `netguard.ReasonLinkLocal` | `link-local` | Yes |
+| `netguard.ReasonMulticast` | `multicast` | Yes |
+| `netguard.ReasonSpecialPurpose` | `special-purpose` | Yes |
+| `netguard.ReasonNotGlobal` | `not-global` | Yes |
+| `netguard.ReasonEmptyHost` | `empty-host` | No |
+| `netguard.ReasonNoAddress` | `no-address` | No |
+| `netguard.ReasonNetwork` | `network` | No |
 
 ## Address policy
 

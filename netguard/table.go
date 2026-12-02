@@ -27,32 +27,32 @@ var specialIPv6 = [...]netip.Prefix{
 
 func checkAddr(addr netip.Addr) (netip.Addr, Reason) {
 	if !addr.IsValid() {
-		return addr, reasonInvalid
+		return addr, ReasonInvalid
 	}
 	if addr.Zone() != "" {
-		return addr, reasonZone
+		return addr, ReasonZone
 	}
 
 	addr = addr.Unmap()
 	switch {
 	case addr.IsUnspecified():
-		return addr, reasonUnspecified
+		return addr, ReasonUnspecified
 	case addr.IsLoopback():
-		return addr, reasonLoopback
+		return addr, ReasonLoopback
 	case addr.IsPrivate():
-		return addr, reasonPrivate
+		return addr, ReasonPrivate
 	case addr.IsLinkLocalUnicast():
-		return addr, reasonLinkLocal
+		return addr, ReasonLinkLocal
 	case addr.IsMulticast():
-		return addr, reasonMulticast
+		return addr, ReasonMulticast
 	case addr.Is4():
 		if containsAddr(specialIPv4[:], addr) {
-			return addr, reasonSpecial
+			return addr, ReasonSpecialPurpose
 		}
 	case !globalIPv6.Contains(addr):
-		return addr, reasonNotGlobal
+		return addr, ReasonNotGlobal
 	case containsAddr(specialIPv6[:], addr):
-		return addr, reasonSpecial
+		return addr, ReasonSpecialPurpose
 	}
 	return addr, ""
 }

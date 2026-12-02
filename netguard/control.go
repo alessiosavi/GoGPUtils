@@ -23,11 +23,11 @@ import (
 func Control(allow func(netip.AddrPort) bool) func(network, address string, c syscall.RawConn) error {
 	return func(network, address string, _ syscall.RawConn) error {
 		if !strings.HasPrefix(network, "tcp") && !strings.HasPrefix(network, "udp") {
-			return &BlockedError{Reason: reasonNetwork}
+			return &BlockedError{Reason: ReasonNetwork}
 		}
 		target, err := netip.ParseAddrPort(address)
 		if err != nil {
-			return &BlockedError{Reason: reasonInvalid}
+			return &BlockedError{Reason: ReasonInvalid}
 		}
 
 		addr, reason := checkAddr(target.Addr())

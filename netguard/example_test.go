@@ -29,6 +29,8 @@ func ExampleTransport() {
 		_ = resp.Body.Close()
 	}
 	fmt.Println("local destination blocked:", errors.Is(err, netguard.ErrBlocked))
+	var blocked *netguard.BlockedError
+	fmt.Println("loopback reason:", errors.As(err, &blocked) && blocked.Reason == netguard.ReasonLoopback)
 
 	// Permit this exact local endpoint for the test fixture.
 	fixture := netip.MustParseAddrPort(server.Listener.Addr().String())
@@ -48,6 +50,7 @@ func ExampleTransport() {
 
 	// Output:
 	// local destination blocked: true
+	// loopback reason: true
 	// fixture status: 204
 }
 
@@ -62,7 +65,7 @@ func ExampleControl() {
 			}
 			addr := target.Addr().Unmap()
 			if translation.Contains(addr) {
-				return &netguard.BlockedError{Addr: addr, Reason: "special-purpose"}
+				return &netguard.BlockedError{Addr: addr, Reason: netguard.ReasonSpecialPurpose}
 			}
 			return nil
 		},
