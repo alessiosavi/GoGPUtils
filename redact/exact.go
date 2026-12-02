@@ -26,13 +26,7 @@ func Exact(secrets ...string) func(string) string {
 	slices.SortFunc(ordered, func(a, b string) int { return cmp.Compare(len(a), len(b)) })
 	var steps []exactStep
 	var starts []int
-	var candidates [256]bool
-	candidates['%'], candidates['\\'] = true, true
 	for _, secret := range ordered {
-		candidates[secret[0]] = true
-		if secret[0] == ' ' {
-			candidates['+'] = true
-		}
 		starts = append(starts, len(steps))
 		for i := range len(secret) {
 			step := exactStep{raw: secret[i]}
@@ -50,7 +44,7 @@ func Exact(secrets ...string) func(string) string {
 		return func(s string) string { return s }
 	}
 	starts = append(starts, len(steps))
-	return func(s string) string { return redactExact(s, steps, starts, &candidates) }
+	return func(s string) string { return redactExact(s, steps, starts) }
 }
 
 type exactStep struct {
@@ -65,11 +59,11 @@ type exactSpan struct{ start, end int }
 // A JSON surrogate pair can advance the scan up to 12 input positions.
 const exactWindowSize = 13
 
-func redactExact(s string, steps []exactStep, starts []int, candidates *[256]bool) string {
+func redactExact(s string, steps []exactStep, starts []int) string {
 	// Each encoding consumes at least one input byte per secret byte.
-	// The length-ordered steps let the scan and its buffer use just the prefix
-	// that could fit, with the final offset supplying the last secret's length.
-	var lastBytes [256]bool
+	// Build both filters and scan only the length-ordered prefix that can fit.
+	var candidates, lastBytes [256]bool
+	candidates['%'], candidates['\\'] = true, true
 	longest := 0
 	for i, end := range starts[1:] {
 		size := end - starts[i] - 1
@@ -78,13 +72,18 @@ func redactExact(s string, steps []exactStep, starts []int, candidates *[256]boo
 			break
 		}
 		longest = size
+		firstByte := steps[starts[i]].raw
+		candidates[firstByte] = true
+		if firstByte == ' ' {
+			candidates['+'] = true
+		}
 		lastBytes[steps[end-2].raw] = true
 	}
 	if len(steps) == 0 {
 		return s
 	}
 	starts = starts[:len(starts)-1]
-	first := nextExactStart(s, 0, candidates)
+	first := nextExactStart(s, 0, &candidates)
 	if first == len(s) || !hasExactEnd(s[first:], &lastBytes) {
 		return s
 	}
@@ -94,15 +93,11 @@ func redactExact(s string, steps []exactStep, starts []int, candidates *[256]boo
 	if longest <= maxWidth/6 {
 		maxWidth = 6 * longest
 	}
-	var window [exactWindowSize][]int
-	buffer := make([]int, len(window)*len(steps))
-	for i := range window {
-		window[i] = buffer[i*len(steps) : (i+1)*len(steps)]
-	}
+	windows := make([][exactWindowSize][]int, len(starts))
 
 	var coverage exactCoverage
 	scanCoverage := func(emit func(exactSpan)) {
-		scanExact(s, first, steps, starts, candidates, window, func(span exactSpan) {
+		scanExact(s, first, steps, starts, &candidates, windows, func(span exactSpan) {
 			coverage.add(span, maxWidth, emit)
 		})
 		for _, span := range coverage.spans[coverage.head:] {
@@ -168,7 +163,7 @@ func hasExactEnd(s string, lastBytes *[256]bool) bool {
 	return false
 }
 
-func scanExact(s string, first int, steps []exactStep, starts []int, candidates *[256]bool, window [exactWindowSize][]int, visit func(exactSpan)) {
+func scanExact(s string, first int, steps []exactStep, starts []int, candidates *[256]bool, windows [][exactWindowSize][]int, visit func(exactSpan)) {
 	// A state records the earliest origin (plus one) of a partial match at
 	// this position and secret step. That origin covers every later origin
 	// if the remainder of the match succeeds.
@@ -180,51 +175,58 @@ func scanExact(s string, first int, steps []exactStep, starts []int, candidates 
 				break
 			}
 		}
-		at := window[pos%len(window)]
-		next := window[(pos+1)%len(window)]
+		atIndex := pos % exactWindowSize
+		nextIndex := (pos + 1) % exactWindowSize
 		var c byte
-		var percent, json []int
+		var startHere bool
+		var percentWidth, jsonWidth int
 		var escaped, code rune
 		if pos < len(s) {
 			c = s[pos]
-			if candidates[c] {
-				// Transitions only advance within a secret, so its first
-				// step has no previously scheduled state.
-				for _, start := range starts {
-					at[start] = pos + 1
-				}
-				pending += len(starts)
-			}
+			startHere = candidates[c]
 			switch c {
 			case '%':
 				if value, ok := exactHex(s[pos+1:], 2); ok {
-					percent, escaped = window[(pos+3)%len(window)], value
+					percentWidth, escaped = 3, value
 				}
 			case '\\':
-				if value, width := exactJSON(s[pos:]); width != 0 {
-					json, code = window[(pos+width)%len(window)], value
-				}
+				code, jsonWidth = exactJSON(s[pos:])
 			}
 		}
 		earliest := pos + 1
-		for i, origin := range at {
-			if origin == 0 {
-				continue
+		var initial [1]int
+		for secret, start := range starts {
+			window := &windows[secret]
+			at := window[atIndex]
+			if startHere {
+				// Step zero has no incoming transition. Use a stack slot
+				// when there are no scheduled states to process.
+				if len(at) == 0 {
+					at = initial[:]
+				}
+				at[0] = pos + 1
+				pending++
 			}
-			at[i] = 0
-			pending--
-			step := steps[i]
-			if step.terminal {
-				earliest = min(earliest, origin)
-			} else if pos < len(s) {
-				if step.raw == c || step.raw == ' ' && c == '+' {
-					pending += trackExact(next, i+1, origin)
+			next := &window[nextIndex]
+			for i, origin := range at {
+				if origin == 0 {
+					continue
 				}
-				if percent != nil && rune(step.raw) == escaped {
-					pending += trackExact(percent, i+1, origin)
-				}
-				if json != nil && step.width != 0 && step.code == code {
-					pending += trackExact(json, i+step.width, origin)
+				at[i] = 0
+				pending--
+				step := steps[start+i]
+				if step.terminal {
+					earliest = min(earliest, origin)
+				} else if pos < len(s) {
+					if step.raw == c || step.raw == ' ' && c == '+' {
+						pending += trackExact(next, i+1, origin)
+					}
+					if percentWidth != 0 && rune(step.raw) == escaped {
+						pending += trackExact(&window[(pos+percentWidth)%exactWindowSize], i+1, origin)
+					}
+					if jsonWidth != 0 && step.width != 0 && step.code == code {
+						pending += trackExact(&window[(pos+jsonWidth)%exactWindowSize], i+step.width, origin)
+					}
 				}
 			}
 		}
@@ -234,12 +236,19 @@ func scanExact(s string, first int, steps []exactStep, starts []int, candidates 
 	}
 }
 
-func trackExact(row []int, step, origin int) int {
-	if row[step] == 0 {
-		row[step] = origin
+func trackExact(row *[]int, step, origin int) int {
+	states := *row
+	// Each row grows only as a transition reaches a new step in this secret.
+	// The scan clears origins as it visits them, so the two passes can reuse it.
+	if step >= len(states) {
+		states = append(states, make([]int, step+1-len(states))...)
+		*row = states
+	}
+	if states[step] == 0 {
+		states[step] = origin
 		return 1
 	}
-	row[step] = min(row[step], origin)
+	states[step] = min(states[step], origin)
 	return 0
 }
 

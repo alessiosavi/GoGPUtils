@@ -19,6 +19,9 @@ func TestExact(t *testing.T) {
 		{"none", nil, "public", "public"},
 		{"empty", []string{"", ""}, "public", "public"},
 		{"raw", []string{"FIXTURE", ""}, "left FIXTURE right FIXTURE", "left REDACTED right REDACTED"},
+		{"whole field", []string{"FIXTURE"}, "FIXTURE", redact.Marker},
+		{"final space as plus", []string{"fixture "}, "fixture+", redact.Marker},
+		{"final short JSON escape", []string{"fixture\n"}, `fixture\n`, redact.Marker},
 		{"percent case", []string{"zoé?"}, "left %7ao%c3%A9%3f right", "left REDACTED right"},
 		{"mixed byte forms", []string{"é"}, "left %c3\xa9 right", "left REDACTED right"},
 		{"JSON Unicode", []string{"é🧪/"}, `left \u00E9\uD83e\uDdea\/ right`, "left REDACTED right"},
@@ -81,27 +84,61 @@ func TestExactConcurrent(t *testing.T) {
 }
 
 func TestExactOversizedSecretAllocations(t *testing.T) {
-	line := strings.Repeat("info", 1000)
-	oversized := strings.Repeat("x", 5*len(line))
-	apply := redact.Exact(oversized)
-	if got := testing.AllocsPerRun(2, func() {
-		if apply(line) != line {
-			t.Fatal("oversized secret changed the line")
-		}
-	}); got != 0 {
-		t.Errorf("oversized-only Exact allocated %v times, want 0", got)
+	line := strings.Repeat("a", 4096)
+	oversized := "a" + strings.Repeat("z", len(line))
+	fitting := "b" + strings.Repeat("x", 510) + "a"
+	for _, test := range []struct {
+		name    string
+		secrets []string
+	}{
+		{"oversized only", []string{oversized}},
+		{"oversized and fitting", []string{oversized, fitting}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			apply := redact.Exact(test.secrets...)
+			if got := testing.AllocsPerRun(2, func() {
+				if apply(line) != line {
+					t.Fatal("unexpected match")
+				}
+			}); got != 0 {
+				t.Errorf("Exact allocated %v times, want 0", got)
+			}
+		})
 	}
-	bytesPerCall := func(secrets ...string) int64 {
-		apply := redact.Exact(secrets...)
+}
+
+func TestExactMixedLengthAllocations(t *testing.T) {
+	const size = 4 << 20
+	longSecret := strings.Repeat("a", (192<<10)-1) + "z"
+	bytesPerCall := func(t *testing.T, line, want string, apply func(string) string) int64 {
+		t.Helper()
+		if got := apply(line); got != want {
+			t.Fatal("incorrect redaction")
+		}
 		return testing.Benchmark(func(b *testing.B) {
 			for b.Loop() {
 				apply(line)
 			}
 		}).AllocedBytesPerOp()
 	}
-	const fitting = "fixture"
-	baseline := bytesPerCall(fitting)
-	if got, limit := bytesPerCall(oversized, fitting), 4*baseline+1024; got > limit {
-		t.Errorf("Exact with an oversized secret allocated %d B/op, limit %d B/op (fitting alone: %d B/op)", got, limit, baseline)
-	}
+	t.Run("disjoint matches", func(t *testing.T) {
+		const stride = 4096
+		tail := "_" + strings.Repeat("x", stride-len("fixture_"))
+		line := strings.Repeat("fixture"+tail, size/stride)
+		want := strings.Repeat(redact.Marker+tail, size/stride)
+		got := bytesPerCall(t, line, want, redact.Exact("fixture", longSecret))
+		t.Logf("%d B/op for %d disjoint matches", got, size/stride)
+		if got > 3*size {
+			t.Errorf("Exact allocated %d B/op, limit %d B/op", got, 3*size)
+		}
+	})
+	t.Run("no match after a short prefix", func(t *testing.T) {
+		line := "az" + strings.Repeat("x", size-2)
+		baseline := bytesPerCall(t, line, line, redact.Exact(strings.Repeat("a", 511)+"z"))
+		got := bytesPerCall(t, line, line, redact.Exact(longSecret))
+		t.Logf("%d B/op with 512 bytes, %d B/op with 192 KiB", baseline, got)
+		if limit := baseline + 1024; got > limit {
+			t.Errorf("Exact allocated %d B/op, limit %d B/op (shorter secret: %d B/op)", got, limit, baseline)
+		}
+	})
 }

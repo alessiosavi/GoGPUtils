@@ -129,6 +129,9 @@ In single-iteration 4 MiB benchmarks on an Apple M4 Pro, `Exact` scanned
 plain text with no candidate starts at 3.7 GB/s with a 512-byte secret.
 It scanned text with repeated percent and JSON escapes at 810 MB/s with a
 128-byte secret whose final byte was absent in all supported forms.
+It scanned at 0.9 MB/s with a secret of 511 `a` bytes followed by `b`
+and an input of `a` bytes ending in `!b`. Both filters passed, and the
+input contained no match.
 
 ## Recognized credential names
 

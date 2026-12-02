@@ -192,4 +192,16 @@ func BenchmarkExact(b *testing.B) {
 			}
 		})
 	}
+	b.Run("case=4MiB-dense-with-end-512-byte-secret", func(b *testing.B) {
+		const size = 4 << 20
+		input := strings.Repeat("a", size-2) + "!b"
+		apply := redact.Exact(strings.Repeat("a", 511) + "b")
+		b.SetBytes(size)
+		b.ReportAllocs()
+		for b.Loop() {
+			if got := apply(input); got != input {
+				b.Fatal("unexpected match")
+			}
+		}
+	})
 }
