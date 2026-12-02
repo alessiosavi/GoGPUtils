@@ -20,6 +20,7 @@ func TestExact(t *testing.T) {
 		{"empty", []string{"", ""}, "public", "public"},
 		{"raw", []string{"FIXTURE", ""}, "left FIXTURE right FIXTURE", "left REDACTED right REDACTED"},
 		{"whole field", []string{"FIXTURE"}, "FIXTURE", redact.Marker},
+		{"mixed-length whole field", []string{"z", "xy", "xyz"}, "xy", redact.Marker},
 		{"final space as plus", []string{"fixture "}, "fixture+", redact.Marker},
 		{"final short JSON escape", []string{"fixture\n"}, `fixture\n`, redact.Marker},
 		{"percent case", []string{"zoé?"}, "left %7ao%c3%A9%3f right", "left REDACTED right"},
