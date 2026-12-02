@@ -40,6 +40,29 @@ func TestExactMatchesFrozenImplementation(t *testing.T) {
 			t.Fatalf("trial %d, input %q, secrets %q\n got %q\nwant %q", trial, line, secrets, got, want)
 		}
 	}
+
+	token := "2" + strings.Repeat("eyJ6_Z-", 219) + "ab"
+	bearer := "Bearer " + token
+	header := "Authorization: " + bearer
+	tail := strings.Repeat("every error leaves some context. ", 128)
+	var mixed strings.Builder
+	mixed.WriteString("%32") // The escape and its last byte both start the token.
+	encodeOracleSecret(&mixed, rng, token[1:])
+	overlap := strings.Repeat("ab", 768)
+	for _, test := range []struct {
+		name, input string
+		secrets     []string
+	}{
+		{"long raw match", "HTTP 401: " + header + " " + tail, []string{token, bearer, header}},
+		{"long mixed match", "HTTP 401: " + mixed.String() + " " + tail, []string{token, bearer, header}},
+		{"long overlapping matches", "left " + overlap + "ab" + tail, []string{overlap, "b" + overlap}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if got, want := Exact(test.secrets...)(test.input), frozenExact(test.secrets...)(test.input); got != want {
+				t.Fatal("Exact differs from the frozen implementation")
+			}
+		})
+	}
 }
 
 func encodeOracleSecret(out *strings.Builder, rng *rand.Rand, secret string) {

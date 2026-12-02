@@ -204,4 +204,46 @@ func BenchmarkExact(b *testing.B) {
 			}
 		}
 	})
+
+	bearer, secrets := longExactSecrets()
+	b.Run("case=long-token-build", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			redact.Exact(secrets...)
+		}
+	})
+	for _, test := range []struct {
+		name, prefix string
+		size         int
+	}{
+		{"echo-at-start-32KiB", "HTTP 401: " + bearer + " ", 32 << 10},
+		{"echo-at-start-1MiB", "HTTP 401: " + bearer + " ", 1 << 20},
+		{"echo-at-start-4MiB", "HTTP 401: " + bearer + " ", 4 << 20},
+		{"no-echo-1MiB", "", 1 << 20},
+	} {
+		b.Run("case=long-token-"+test.name, func(b *testing.B) {
+			input := test.prefix + benchkit.Text(test.size-len(test.prefix), benchkit.ASCII)
+			apply := redact.Exact(secrets...)
+			b.SetBytes(int64(len(input)))
+			b.ReportAllocs()
+			for b.Loop() {
+				apply(input)
+			}
+		})
+	}
+}
+
+func longExactSecrets() (string, []string) {
+	const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+	const tokenSize = 1536
+	token := "eyJ" + benchkit.Strings(1, tokenSize-4, alphabet)[0] + "Z"
+	bearer := "Bearer " + token
+	return bearer, []string{
+		"Authorization: " + bearer,
+		"authorization: " + bearer,
+		`"Authorization":"` + bearer + `"`,
+		`"authorization": "` + bearer + `"`,
+		bearer,
+		token,
+	}
 }
