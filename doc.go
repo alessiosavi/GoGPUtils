@@ -26,7 +26,7 @@
 //   - collection: Generic data structures (Stack, Queue, Set, BST)
 //   - textnorm: Deterministic text normalization pipelines
 //   - structdata: Lossless JSON-LD extraction from HTML
-//   - redact: Credential redaction for config dumps, URLs, and PostgreSQL connection strings
+//   - redact: Credential redaction for config dumps, URLs, PostgreSQL connection strings, and known secret values
 //   - minhash: Deterministic MinHash and LSH for near-duplicate text
 //   - cache: Generic in-memory cache (SIEVE eviction, TTL, deduplicated loading)
 //   - retry: HTTP Retry-After parsing, cancellable waits, and exponential backoff

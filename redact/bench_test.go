@@ -3,6 +3,8 @@ package redact_test
 import (
 	"fmt"
 	"io"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/alessiosavi/GoGPUtils/internal/benchkit"
@@ -137,4 +139,69 @@ func BenchmarkDSN(b *testing.B) {
 
 func benchmarkSecret() redact.Secret {
 	return redact.NewSecret(benchkit.Strings(1, benchkit.Sizes[0], benchAlphabet)[0])
+}
+
+func BenchmarkExact(b *testing.B) {
+	value := benchkit.Strings(1, benchkit.Sizes[0], benchAlphabet)[0]
+	b.Run("case=build", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			redact.Exact(value, "another fixture")
+		}
+	})
+	for _, test := range []struct{ name, input, secret string }{
+		{"case=line", "upstream failed password=" + value, value},
+		{"case=dense-overlaps", strings.Repeat("a%62", 1024) + "a", "aba"},
+		{"case=oversized-secret", strings.Repeat("info", 1000), strings.Repeat("x", 20000)},
+	} {
+		b.Run(test.name, func(b *testing.B) {
+			apply := redact.Exact(test.secret)
+			b.SetBytes(int64(len(test.input)))
+			b.ReportAllocs()
+			for b.Loop() {
+				apply(test.input)
+			}
+		})
+	}
+
+	var distinct, duplicates []string
+	for i := range 24 {
+		distinct = append(distinct, strings.Repeat("a", i+8)+strconv.Itoa(i))
+		duplicates = append(duplicates, strings.Repeat("a", 24)+"b")
+	}
+	for _, test := range []struct {
+		name, pattern string
+		secrets       []string
+	}{
+		{"plain-512-byte-secret", "info ", []string{strings.Repeat("a", 511) + "b"}},
+		{"dense-512-byte-secret", "a", []string{strings.Repeat("a", 511) + "b"}},
+		{"24-distinct-secrets", "a", distinct},
+		{"24-duplicate-secrets", "a", duplicates},
+		{"escape-dense", `a%61\u0061`, []string{strings.Repeat("a", 127) + "b"}},
+		{"disjoint-matches", "fixture_", []string{"fixture"}},
+		{"disjoint-expanding-matches", "x_", []string{"x"}},
+	} {
+		b.Run("case=4MiB-"+test.name, func(b *testing.B) {
+			const size = 4 * 1024 * 1024
+			input := strings.Repeat(test.pattern, (size+len(test.pattern)-1)/len(test.pattern))[:size]
+			apply := redact.Exact(test.secrets...)
+			b.SetBytes(size)
+			b.ReportAllocs()
+			for b.Loop() {
+				apply(input)
+			}
+		})
+	}
+	b.Run("case=4MiB-dense-with-end-512-byte-secret", func(b *testing.B) {
+		const size = 4 << 20
+		input := strings.Repeat("a", size-2) + "!b"
+		apply := redact.Exact(strings.Repeat("a", 511) + "b")
+		b.SetBytes(size)
+		b.ReportAllocs()
+		for b.Loop() {
+			if got := apply(input); got != input {
+				b.Fatal("unexpected match")
+			}
+		}
+	})
 }

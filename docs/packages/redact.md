@@ -6,7 +6,8 @@ nav_order: 14
 
 # Package `redact`
 
-Redact credentials when printing configuration, URLs, and PostgreSQL connection strings.
+Redact credentials in configuration, URLs, and PostgreSQL connection strings,
+and remove known secret values from log messages.
 
 ```go
 import "github.com/alessiosavi/GoGPUtils/redact"
@@ -103,6 +104,34 @@ Recognized credential values are replaced. Values containing a decoded `=`
 or `@` are also replaced, including surrounding quotes, to cover embedded
 assignments and userinfo. That rule also redacts public values such as
 `options=-csearch_path=a`.
+
+## Known credential values
+
+```go
+redactLine := redact.Exact("my fixture")
+fmt.Println(redactLine("upstream rejected my+fixture"))
+// upstream rejected REDACTED
+```
+
+`Exact` returns a function safe for concurrent use. It covers raw bytes,
+percent escapes with either hex case, a plus for a space, and JSON escapes.
+A single occurrence can mix these forms. Overlapping and touching matches
+produce one marker per contiguous region. Doubly encoded values are outside
+its scope. The marker and nearby bytes can spell a secret in the output.
+
+With a fixed set of secrets, `Exact` scans ordinary text in time linear in
+the input length. When candidate starts are dense, the worst-case time is
+proportional to the input length times the total length of the secrets.
+Bound untrusted bodies before calling `Exact`. For a body over the limit,
+suppress the whole field.
+
+In single-iteration 4 MiB benchmarks on an Apple M4 Pro, `Exact` scanned
+plain text with no candidate starts at 3.7 GB/s with a 512-byte secret.
+It scanned text with repeated percent and JSON escapes at 810 MB/s with a
+128-byte secret whose final byte was absent in all supported forms.
+It scanned at 0.9 MB/s with a secret of 511 `a` bytes followed by `b`
+and an input of `a` bytes ending in `!b`. Both filters passed, and the
+input contained no match.
 
 ## Recognized credential names
 

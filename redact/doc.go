@@ -1,4 +1,6 @@
 // Package redact removes credentials from configuration dumps and log values.
+// Exact redacts known credential values, including occurrences that mix raw
+// bytes and one layer of encoding.
 //
 // Secret redacts itself for fmt, slog, and text marshaling, including JSON
 // encoding. A marshaled Secret is suitable for display. UnmarshalText refuses
@@ -14,4 +16,15 @@
 // strings. Their name-based guarantees cover recognized names only. The
 // literal name "key" is also redacted in URL queries. Malformed or ambiguous
 // structured input becomes Marker.
+//
+// Redact before truncating. Exact covers raw, percent-encoded, and JSON-escaped
+// occurrences. Doubly encoded occurrences are outside its scope. The marker
+// and adjacent bytes can form a secret in the output even after every input
+// occurrence is removed.
+//
+// With a fixed set of secrets, Exact scans ordinary text in time linear in
+// the input length. When candidate starts are dense, the worst-case time is
+// proportional to the input length times the total length of the secrets.
+// Bound untrusted bodies before redacting them. For a body over the limit,
+// suppress the whole field.
 package redact
