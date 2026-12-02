@@ -13,7 +13,8 @@ const MaxRetryAfter = 365 * 24 * time.Hour
 
 // ParseRetryAfter parses an HTTP Retry-After value as decimal seconds or an
 // HTTP date relative to now. It trims surrounding ASCII spaces and tabs.
-// HTTP dates must match IMF-fixdate, RFC 850 with GMT, or asctime exactly.
+// HTTP dates must match IMF-fixdate, RFC 850 with GMT, or asctime (day as two
+// digits or space-padded) exactly.
 // An RFC 850 date more than 50 years in the future is taken as 100 years
 // earlier. Dates containing leap seconds (:60) are invalid.
 // Past dates yield zero, delays above MaxRetryAfter saturate, and invalid
@@ -45,8 +46,10 @@ func parseRetryAfterDate(value string, now time.Time) (time.Duration, bool) {
 	}
 
 	const rfc850 = "Monday, 02-Jan-06 15:04:05 GMT"
+	// RFC 9110 asctime allows the day as two digits or as a space and one digit.
+	const asctimeTwoDigitDay = "Mon Jan 02 15:04:05 2006"
 	var formatted [maxDateLength]byte
-	for _, layout := range [...]string{http.TimeFormat, rfc850, time.ANSIC} {
+	for _, layout := range [...]string{http.TimeFormat, rfc850, time.ANSIC, asctimeTwoDigitDay} {
 		date, err := time.Parse(layout, value)
 		if err != nil {
 			continue
