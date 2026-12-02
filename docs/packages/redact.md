@@ -125,13 +125,16 @@ proportional to the input length times the total length of the secrets.
 Bound untrusted bodies before calling `Exact`. For a body over the limit,
 suppress the whole field.
 
-In single-iteration 4 MiB benchmarks on an Apple M4 Pro, `Exact` scanned
-plain text with no candidate starts at 3.7 GB/s with a 512-byte secret.
-It scanned text with repeated percent and JSON escapes at 810 MB/s with a
+In benchmarks with two iterations per case on an Apple M4 Pro, `Exact` scanned
+4 MiB of plain text with no candidate starts at 3.1 GB/s with a 512-byte secret.
+It scanned text with repeated percent and JSON escapes at 918 MB/s with a
 128-byte secret whose final byte was absent in all supported forms.
-It scanned at 0.9 MB/s with a secret of 511 `a` bytes followed by `b`
+It scanned at 1.06 MB/s with a secret of 511 `a` bytes followed by `b`
 and an input of `a` bytes ending in `!b`. Both filters passed, and the
 input contained no match.
+
+With six forms of a 1.5 KiB bearer token, a 1 MiB body with an echo at the start
+scanned at 1.38 GB/s. Building the matcher allocated about 82 KB.
 
 ## Recognized credential names
 

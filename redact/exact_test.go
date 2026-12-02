@@ -6,6 +6,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/alessiosavi/GoGPUtils/internal/benchkit"
 	"github.com/alessiosavi/GoGPUtils/redact"
 )
 
@@ -64,6 +65,39 @@ func TestExactDisjointMatchAllocations(t *testing.T) {
 	if allocated > 3*size {
 		t.Errorf("Exact allocated %d B/op on %d input bytes, limit %d B/op", allocated, size, 3*size)
 	}
+}
+
+func TestExactLongTokenAllocations(t *testing.T) {
+	bearer, secrets := longExactSecrets()
+	t.Run("scan after a match", func(t *testing.T) {
+		const size = 1 << 20
+		prefix := "HTTP 401: " + bearer + " "
+		tail := benchkit.Text(size-len(prefix), benchkit.ASCII)
+		line, want := prefix+tail, "HTTP 401: "+redact.Marker+" "+tail
+		apply := redact.Exact(secrets...)
+		allocated := testing.Benchmark(func(b *testing.B) {
+			for b.Loop() {
+				if got := apply(line); got != want {
+					b.Fatal("incorrect long-token redaction")
+				}
+			}
+		}).AllocedBytesPerOp()
+		const limit = size + 128<<10 // Output plus scratch space.
+		if allocated > limit {
+			t.Errorf("Exact allocated %d B/op, limit %d B/op", allocated, limit)
+		}
+	})
+	t.Run("construction", func(t *testing.T) {
+		allocated := testing.Benchmark(func(b *testing.B) {
+			for b.Loop() {
+				redact.Exact(secrets...)
+			}
+		}).AllocedBytesPerOp()
+		const limit = 200_000
+		if allocated > limit {
+			t.Errorf("Exact allocated %d B/op, limit %d B/op", allocated, limit)
+		}
+	})
 }
 
 func TestExactConcurrent(t *testing.T) {
