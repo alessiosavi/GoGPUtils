@@ -118,7 +118,7 @@ func TestRegistry(t *testing.T) {
 					}
 					if verdict == mapped {
 						assertCheck(t, netip.MustParseAddr("8.8.8.8"), "")
-						assertCheck(t, netip.MustParseAddr("10.0.0.1"), "private")
+						assertCheck(t, netip.MustParseAddr("10.0.0.1"), netguard.ReasonPrivate)
 					}
 				})
 			}

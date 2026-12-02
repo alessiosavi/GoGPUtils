@@ -11,42 +11,42 @@ var oracleCIDRs = []struct {
 	prefix netip.Prefix
 	reason netguard.Reason
 }{
-	{netip.MustParsePrefix("0.0.0.0/32"), "unspecified"},
-	{netip.MustParsePrefix("::/128"), "unspecified"},
-	{netip.MustParsePrefix("127.0.0.0/8"), "loopback"},
-	{netip.MustParsePrefix("::1/128"), "loopback"},
-	{netip.MustParsePrefix("10.0.0.0/8"), "private"},
-	{netip.MustParsePrefix("172.16.0.0/12"), "private"},
-	{netip.MustParsePrefix("192.168.0.0/16"), "private"},
-	{netip.MustParsePrefix("fc00::/7"), "private"},
-	{netip.MustParsePrefix("169.254.0.0/16"), "link-local"},
-	{netip.MustParsePrefix("fe80::/10"), "link-local"},
-	{netip.MustParsePrefix("224.0.0.0/4"), "multicast"},
-	{netip.MustParsePrefix("ff00::/8"), "multicast"},
-	{netip.MustParsePrefix("0.0.0.0/8"), "special-purpose"},
-	{netip.MustParsePrefix("100.64.0.0/10"), "special-purpose"},
-	{netip.MustParsePrefix("192.0.0.0/24"), "special-purpose"},
-	{netip.MustParsePrefix("192.0.2.0/24"), "special-purpose"},
-	{netip.MustParsePrefix("192.88.99.0/24"), "special-purpose"},
-	{netip.MustParsePrefix("198.18.0.0/15"), "special-purpose"},
-	{netip.MustParsePrefix("198.51.100.0/24"), "special-purpose"},
-	{netip.MustParsePrefix("203.0.113.0/24"), "special-purpose"},
-	{netip.MustParsePrefix("240.0.0.0/4"), "special-purpose"},
-	{netip.MustParsePrefix("2001::/23"), "special-purpose"},
-	{netip.MustParsePrefix("2001:db8::/32"), "special-purpose"},
-	{netip.MustParsePrefix("2002::/16"), "special-purpose"},
-	{netip.MustParsePrefix("3fff::/20"), "special-purpose"},
-	{netip.MustParsePrefix("::/3"), "not-global"},
-	{netip.MustParsePrefix("4000::/2"), "not-global"},
-	{netip.MustParsePrefix("8000::/1"), "not-global"},
+	{netip.MustParsePrefix("0.0.0.0/32"), netguard.ReasonUnspecified},
+	{netip.MustParsePrefix("::/128"), netguard.ReasonUnspecified},
+	{netip.MustParsePrefix("127.0.0.0/8"), netguard.ReasonLoopback},
+	{netip.MustParsePrefix("::1/128"), netguard.ReasonLoopback},
+	{netip.MustParsePrefix("10.0.0.0/8"), netguard.ReasonPrivate},
+	{netip.MustParsePrefix("172.16.0.0/12"), netguard.ReasonPrivate},
+	{netip.MustParsePrefix("192.168.0.0/16"), netguard.ReasonPrivate},
+	{netip.MustParsePrefix("fc00::/7"), netguard.ReasonPrivate},
+	{netip.MustParsePrefix("169.254.0.0/16"), netguard.ReasonLinkLocal},
+	{netip.MustParsePrefix("fe80::/10"), netguard.ReasonLinkLocal},
+	{netip.MustParsePrefix("224.0.0.0/4"), netguard.ReasonMulticast},
+	{netip.MustParsePrefix("ff00::/8"), netguard.ReasonMulticast},
+	{netip.MustParsePrefix("0.0.0.0/8"), netguard.ReasonSpecialPurpose},
+	{netip.MustParsePrefix("100.64.0.0/10"), netguard.ReasonSpecialPurpose},
+	{netip.MustParsePrefix("192.0.0.0/24"), netguard.ReasonSpecialPurpose},
+	{netip.MustParsePrefix("192.0.2.0/24"), netguard.ReasonSpecialPurpose},
+	{netip.MustParsePrefix("192.88.99.0/24"), netguard.ReasonSpecialPurpose},
+	{netip.MustParsePrefix("198.18.0.0/15"), netguard.ReasonSpecialPurpose},
+	{netip.MustParsePrefix("198.51.100.0/24"), netguard.ReasonSpecialPurpose},
+	{netip.MustParsePrefix("203.0.113.0/24"), netguard.ReasonSpecialPurpose},
+	{netip.MustParsePrefix("240.0.0.0/4"), netguard.ReasonSpecialPurpose},
+	{netip.MustParsePrefix("2001::/23"), netguard.ReasonSpecialPurpose},
+	{netip.MustParsePrefix("2001:db8::/32"), netguard.ReasonSpecialPurpose},
+	{netip.MustParsePrefix("2002::/16"), netguard.ReasonSpecialPurpose},
+	{netip.MustParsePrefix("3fff::/20"), netguard.ReasonSpecialPurpose},
+	{netip.MustParsePrefix("::/3"), netguard.ReasonNotGlobal},
+	{netip.MustParsePrefix("4000::/2"), netguard.ReasonNotGlobal},
+	{netip.MustParsePrefix("8000::/1"), netguard.ReasonNotGlobal},
 }
 
 func oracleReason(addr netip.Addr) netguard.Reason {
 	if !addr.IsValid() {
-		return "invalid"
+		return netguard.ReasonInvalid
 	}
 	if addr.Zone() != "" {
-		return "zone"
+		return netguard.ReasonZone
 	}
 	addr = addr.Unmap()
 	for _, rule := range oracleCIDRs {

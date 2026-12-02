@@ -52,6 +52,7 @@ return retry.Sleep(ctx, min(delay, waitBudget))
 `Sleep(ctx, d)` returns `ctx.Err()` when the context finishes. A finished context
 takes precedence over a timer that is also ready and over a nonpositive delay.
 The caller can use `errors.Is` with `context.Canceled` or `context.DeadlineExceeded`.
+A nil context passed to `Sleep` returns `retry.ErrNilContext`.
 
 ## Exponential backoff
 

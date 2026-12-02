@@ -24,17 +24,17 @@ func TestControl(t *testing.T) {
 		wantIP   string
 		wantErr  netguard.Reason
 	}{
-		{network: "unix", address: "/tmp/example", allow: true, wantErr: "network"},
-		{network: "ip", address: "8.8.8.8:80", allow: true, wantErr: "network"},
-		{network: "tcp", address: ":80", allow: true, wantErr: "invalid"},
-		{network: "tcp6", address: "::1:80", allow: true, wantErr: "invalid"},
-		{network: "tcp4", address: "127.0.0.1:99999", allow: true, wantErr: "invalid"},
-		{network: "udp", address: "example.com:53", allow: true, wantErr: "invalid"},
-		{network: "tcp6", address: "[fe80::1%eth0]:80", allow: true, wantIP: "fe80::1%eth0", wantErr: "zone"},
-		{network: "tcp6", address: "[::ffff:8.8.8.8%eth0]:80", allow: true, wantIP: "::ffff:8.8.8.8%eth0", wantErr: "zone"},
+		{network: "unix", address: "/tmp/example", allow: true, wantErr: netguard.ReasonNetwork},
+		{network: "ip", address: "8.8.8.8:80", allow: true, wantErr: netguard.ReasonNetwork},
+		{network: "tcp", address: ":80", allow: true, wantErr: netguard.ReasonInvalid},
+		{network: "tcp6", address: "::1:80", allow: true, wantErr: netguard.ReasonInvalid},
+		{network: "tcp4", address: "127.0.0.1:99999", allow: true, wantErr: netguard.ReasonInvalid},
+		{network: "udp", address: "example.com:53", allow: true, wantErr: netguard.ReasonInvalid},
+		{network: "tcp6", address: "[fe80::1%eth0]:80", allow: true, wantIP: "fe80::1%eth0", wantErr: netguard.ReasonZone},
+		{network: "tcp6", address: "[::ffff:8.8.8.8%eth0]:80", allow: true, wantIP: "::ffff:8.8.8.8%eth0", wantErr: netguard.ReasonZone},
 		{network: "tcp4", address: "8.8.8.8:80", allow: true},
 		{network: "udp6", address: "[2001:4860:4860::8888]:53", allow: true},
-		{network: "tcp", address: "[::ffff:127.0.0.1]:80", wantCall: true, wantIP: "127.0.0.1", wantErr: "loopback"},
+		{network: "tcp", address: "[::ffff:127.0.0.1]:80", wantCall: true, wantIP: "127.0.0.1", wantErr: netguard.ReasonLoopback},
 		{network: "tcp", address: "[::ffff:0.0.0.0]:80", allow: true, wantCall: true},
 		{network: "tcp4", address: "127.0.0.1:80", allow: true, wantCall: true},
 		{network: "tcp4", address: "10.0.0.1:80", allow: true, wantCall: true},
@@ -85,14 +85,14 @@ func TestControlDialer(t *testing.T) {
 	if conn != nil {
 		_ = conn.Close()
 	}
-	assertBlocked(t, err, "", want.Addr(), "loopback")
+	assertBlocked(t, err, "", want.Addr(), netguard.ReasonLoopback)
 
 	conn, err = dialer.DialContext(t.Context(), "tcp", net.JoinHostPort("localhost", strconv.Itoa(int(want.Port()))))
 	if conn != nil {
 		_ = conn.Close()
 	}
 	var blocked *netguard.BlockedError
-	if !errors.Is(err, netguard.ErrBlocked) || !errors.As(err, &blocked) || blocked.Reason != "loopback" {
+	if !errors.Is(err, netguard.ErrBlocked) || !errors.As(err, &blocked) || blocked.Reason != netguard.ReasonLoopback {
 		t.Errorf("dial localhost: got %v, want loopback refusal", err)
 	}
 
@@ -136,7 +136,7 @@ func TestControlPassesPreConnectCandidate(t *testing.T) {
 		_ = conn.Close()
 		t.Error("dial connected after allow refused the candidate")
 	}
-	assertBlocked(t, err, "", want.Addr(), "unspecified")
+	assertBlocked(t, err, "", want.Addr(), netguard.ReasonUnspecified)
 	if len(candidates) != 1 || candidates[0] != want {
 		t.Errorf("allow got %v, want [%v]", candidates, want)
 	}
@@ -164,7 +164,7 @@ func TestRedirect(t *testing.T) {
 		_ = resp.Body.Close()
 	}
 	refusedAddr := netip.MustParseAddrPort(refused.Listener.Addr().String())
-	assertBlocked(t, err, "", refusedAddr.Addr(), "loopback")
+	assertBlocked(t, err, "", refusedAddr.Addr(), netguard.ReasonLoopback)
 	if got := originHits.Load(); got != 1 {
 		t.Errorf("origin handler ran %d times, want one", got)
 	}

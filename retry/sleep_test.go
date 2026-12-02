@@ -122,8 +122,11 @@ func (c contextWithDoneHook) Done() <-chan struct{} {
 func TestSleepNilContext(t *testing.T) {
 	var nilCtx context.Context
 	for _, delay := range []time.Duration{0, time.Second} {
-		if err := retry.Sleep(nilCtx, delay); err == nil {
-			t.Errorf("Sleep(nil, %v) = nil, want an error", delay)
+		err := retry.Sleep(nilCtx, delay)
+		if !errors.Is(err, retry.ErrNilContext) {
+			t.Errorf("Sleep(nil, %v) = %v, want ErrNilContext", delay, err)
+		} else if err.Error() != "retry: nil context" {
+			t.Errorf("Sleep(nil, %v) error text = %q, want %q", delay, err.Error(), "retry: nil context")
 		}
 	}
 }

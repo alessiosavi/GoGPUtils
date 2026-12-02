@@ -11,24 +11,62 @@ import (
 // ErrBlocked is the sentinel matched by every [BlockedError].
 var ErrBlocked = errors.New("netguard: blocked destination")
 
-var errNilContext = errors.New("netguard: nil context")
+// ErrNilContext is returned by [CheckHost] when ctx is nil.
+var ErrNilContext = errors.New("netguard: nil context")
 
 // Reason describes why a destination was refused.
 type Reason string
 
 const (
-	reasonInvalid     Reason = "invalid"
-	reasonZone        Reason = "zone"
-	reasonUnspecified Reason = "unspecified"
-	reasonLoopback    Reason = "loopback"
-	reasonPrivate     Reason = "private"
-	reasonLinkLocal   Reason = "link-local"
-	reasonMulticast   Reason = "multicast"
-	reasonSpecial     Reason = "special-purpose"
-	reasonNotGlobal   Reason = "not-global"
-	reasonEmptyHost   Reason = "empty-host"
-	reasonNoAddress   Reason = "no-address"
-	reasonNetwork     Reason = "network"
+	// ReasonInvalid denotes an invalid IP address or a destination that
+	// [Control] cannot parse as an IP address and port. The refusal applies
+	// regardless of the allow callback.
+	ReasonInvalid Reason = "invalid"
+
+	// ReasonZone denotes an IP address with a zone. The refusal applies
+	// regardless of the allow callback.
+	ReasonZone Reason = "zone"
+
+	// ReasonUnspecified denotes an unspecified IP address.
+	// An allow callback can override it.
+	ReasonUnspecified Reason = "unspecified"
+
+	// ReasonLoopback denotes a loopback address.
+	// An allow callback can override it.
+	ReasonLoopback Reason = "loopback"
+
+	// ReasonPrivate denotes an RFC 1918 IPv4 or unique local IPv6 address.
+	// An allow callback can override it.
+	ReasonPrivate Reason = "private"
+
+	// ReasonLinkLocal denotes a link-local unicast address.
+	// An allow callback can override it.
+	ReasonLinkLocal Reason = "link-local"
+
+	// ReasonMulticast denotes a multicast address.
+	// An allow callback can override it.
+	ReasonMulticast Reason = "multicast"
+
+	// ReasonSpecialPurpose denotes an address in a refused special-purpose
+	// prefix. An allow callback can override it.
+	ReasonSpecialPurpose Reason = "special-purpose"
+
+	// ReasonNotGlobal denotes an IPv6 address outside 2000::/3 that passed
+	// the earlier address checks. An allow callback can override it.
+	ReasonNotGlobal Reason = "not-global"
+
+	// ReasonEmptyHost denotes an empty host passed to [CheckHost].
+	// The refusal applies regardless of the allow callback.
+	ReasonEmptyHost Reason = "empty-host"
+
+	// ReasonNoAddress denotes a successful resolver lookup with no addresses
+	// in [CheckHost]. The refusal applies regardless of the allow callback.
+	ReasonNoAddress Reason = "no-address"
+
+	// ReasonNetwork denotes a network passed to [Control] whose name starts
+	// with neither "tcp" nor "udp". The refusal applies regardless of the
+	// allow callback.
+	ReasonNetwork Reason = "network"
 )
 
 // BlockedError describes a destination refused by the guard.
@@ -77,18 +115,18 @@ type Resolver interface {
 // The optional allow callback may permit an address refused by the address
 // policy. It receives only valid, zone-free, unmapped addresses. Lookup
 // errors wrap the resolver error. A resolver error that matches [ErrBlocked]
-// keeps that match and represents the resolver's own refusal. A nil ctx is an
-// error.
+// keeps that match and represents the resolver's own refusal. CheckHost
+// returns [ErrNilContext] when ctx is nil.
 //
 // Use CheckHost for early feedback and [Control] at dial time. A custom dial
 // function can instead dial exactly the addresses returned by CheckHost to
 // enforce whole-host refusal against its own resolver.
 func CheckHost(ctx context.Context, r Resolver, host string, allow func(netip.Addr) bool) ([]netip.Addr, error) {
 	if ctx == nil {
-		return nil, errNilContext
+		return nil, ErrNilContext
 	}
 	if host == "" {
-		return nil, &BlockedError{Reason: reasonEmptyHost}
+		return nil, &BlockedError{Reason: ReasonEmptyHost}
 	}
 	if addr, err := netip.ParseAddr(host); err == nil {
 		addr, err = checkHostAddr(host, addr, allow)
@@ -106,7 +144,7 @@ func CheckHost(ctx context.Context, r Resolver, host string, allow func(netip.Ad
 		return nil, fmt.Errorf("netguard: lookup %q: %w", host, err)
 	}
 	if len(addrs) == 0 {
-		return nil, &BlockedError{Host: host, Reason: reasonNoAddress}
+		return nil, &BlockedError{Host: host, Reason: ReasonNoAddress}
 	}
 
 	checked := make([]netip.Addr, len(addrs))
@@ -130,8 +168,8 @@ func checkHostAddr(host string, addr netip.Addr, allow func(netip.Addr) bool) (n
 
 func (r Reason) overridable() bool {
 	switch r {
-	case reasonUnspecified, reasonLoopback, reasonPrivate, reasonLinkLocal,
-		reasonMulticast, reasonSpecial, reasonNotGlobal:
+	case ReasonUnspecified, ReasonLoopback, ReasonPrivate, ReasonLinkLocal,
+		ReasonMulticast, ReasonSpecialPurpose, ReasonNotGlobal:
 		return true
 	default:
 		return false
