@@ -6,7 +6,8 @@ nav_order: 14
 
 # Package `redact`
 
-Redact credentials when printing configuration, URLs, and PostgreSQL connection strings.
+Redact credentials in configuration, URLs, and PostgreSQL connection strings,
+and remove known secret values from log messages.
 
 ```go
 import "github.com/alessiosavi/GoGPUtils/redact"
@@ -103,6 +104,20 @@ Recognized credential values are replaced. Values containing a decoded `=`
 or `@` are also replaced, including surrounding quotes, to cover embedded
 assignments and userinfo. That rule also redacts public values such as
 `options=-csearch_path=a`.
+
+## Known credential values
+
+```go
+redactLine := redact.Exact("my fixture")
+fmt.Println(redactLine("upstream rejected my+fixture"))
+// upstream rejected REDACTED
+```
+
+`Exact` returns a function safe for concurrent use. It covers raw bytes,
+percent escapes with either hex case, a plus for a space, and JSON escapes.
+A single occurrence can mix these forms. Overlapping and touching matches
+produce one marker per contiguous region. Doubly encoded values are outside
+its scope. The marker and nearby bytes can spell a secret in the output.
 
 ## Recognized credential names
 

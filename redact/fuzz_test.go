@@ -148,3 +148,37 @@ func assertFixtureRemoved(t *testing.T, got, secret string) {
 		t.Fatal("fixture survived after URL decoding")
 	}
 }
+
+func FuzzExact(f *testing.F) {
+	for i := range 5 {
+		f.Add(i, []byte{byte(i), 0x80})
+	}
+	f.Add(0, []byte{})
+	f.Add(1, []byte(`%4A\u0051\/++++\uD83E\uDDEA`))
+	f.Fuzz(func(t *testing.T, index int, data []byte) {
+		secret := fuzzSecret(data)
+		redact.Exact(secret, string(data[:min(len(data), 24)]))(string(data))
+
+		secrets := []string{secret}
+		value := secret
+		switch uint(index) % 5 {
+		case 1:
+			value = escapeFuzzSecret(secret)
+		case 2:
+			value = secret[:8] + escapeFuzzSecret(secret[8:16])
+			for i := 16; i < len(secret); i++ {
+				value += fmt.Sprintf(`\u%04x`, secret[i])
+			}
+		case 3:
+			secrets = []string{secret[:13], secret[12:]}
+		case 4:
+			secrets = []string{secret[:12], secret[12:]}
+			value = escapeFuzzSecret(secret[:12]) + secret[12:]
+		}
+		got := redact.Exact(secrets...)("request=" + value + " status=ok")
+		assertFixtureRemoved(t, got, secret)
+		if want := "request=REDACTED status=ok"; got != want {
+			t.Errorf("Exact = %q, want %q", got, want)
+		}
+	})
+}

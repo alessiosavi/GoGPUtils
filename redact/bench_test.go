@@ -3,6 +3,7 @@ package redact_test
 import (
 	"fmt"
 	"io"
+	"strings"
 	"testing"
 
 	"github.com/alessiosavi/GoGPUtils/internal/benchkit"
@@ -137,4 +138,28 @@ func BenchmarkDSN(b *testing.B) {
 
 func benchmarkSecret() redact.Secret {
 	return redact.NewSecret(benchkit.Strings(1, benchkit.Sizes[0], benchAlphabet)[0])
+}
+
+func BenchmarkExact(b *testing.B) {
+	value := benchkit.Strings(1, benchkit.Sizes[0], benchAlphabet)[0]
+	b.Run("case=build", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			redact.Exact(value, "another fixture")
+		}
+	})
+	for _, test := range []struct{ name, input, secret string }{
+		{"case=line", "upstream failed password=" + value, value},
+		{"case=dense-overlaps", strings.Repeat("a%62", 1024) + "a", "aba"},
+		{"case=oversized-secret", strings.Repeat("info", 1000), strings.Repeat("x", 20000)},
+	} {
+		b.Run(test.name, func(b *testing.B) {
+			apply := redact.Exact(test.secret)
+			b.SetBytes(int64(len(test.input)))
+			b.ReportAllocs()
+			for b.Loop() {
+				apply(test.input)
+			}
+		})
+	}
 }

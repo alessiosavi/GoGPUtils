@@ -22,3 +22,10 @@ func ExampleSecret() {
 	// https://app:REDACTED@example.test/api?limit=5
 	// host=db.example dbname=app password=REDACTED
 }
+
+func ExampleExact() {
+	redactLine := redact.Exact("fixture+token")
+	fmt.Println(redactLine("request=fixture+token retry=fixture%2Btoken status=ok"))
+	// Output:
+	// request=REDACTED retry=REDACTED status=ok
+}

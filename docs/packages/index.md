@@ -24,7 +24,7 @@ Most of these packages use only the standard library; `stringutil` also uses `go
 | [cache](cache.md)           | In-memory cache                    | SIEVE eviction, TTL, GetOrLoad, OnEvict, Stats, iteration             |
 | [retry](retry.md)           | Retry primitives                   | Retry-After parsing, cancellable waits, exponential backoff           |
 | [netguard](netguard.md)     | Dial-time address checks           | IP classification, whole-host DNS checks, direct HTTP transport       |
-| [redact](redact.md)         | Structured credential redaction    | Secret values, URL references, PostgreSQL connection strings         |
+| [redact](redact.md)         | Credential redaction               | Config dumps, URLs, PostgreSQL connection strings, and known secret values |
 
 ## Text and HTML Processing
 
