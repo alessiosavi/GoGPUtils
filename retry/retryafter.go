@@ -49,7 +49,11 @@ func parseRetryAfterDate(value string, now time.Time) (time.Duration, bool) {
 	// RFC 9110 asctime allows the day as two digits or as a space and one digit.
 	const asctimeTwoDigitDay = "Mon Jan 02 15:04:05 2006"
 	var formatted [maxDateLength]byte
-	for _, layout := range [...]string{http.TimeFormat, rfc850, time.ANSIC, asctimeTwoDigitDay} {
+	asctime := time.ANSIC
+	if len(value) > 8 && value[8] == '0' {
+		asctime = asctimeTwoDigitDay
+	}
+	for _, layout := range [...]string{http.TimeFormat, rfc850, asctime} {
 		date, err := time.Parse(layout, value)
 		if err != nil {
 			continue
