@@ -309,7 +309,7 @@ func parseAddrs(values []string) []netip.Addr {
 
 func TestCheckHostNilContext(t *testing.T) {
 	var nilCtx context.Context
-	for _, host := range []string{"localhost", "8.8.8.8"} {
+	for _, host := range []string{"", "localhost", "8.8.8.8"} {
 		_, err := netguard.CheckHost(nilCtx, nil, host, nil)
 		if !errors.Is(err, netguard.ErrNilContext) || errors.Is(err, netguard.ErrBlocked) {
 			t.Errorf("CheckHost(nil, %q) error = %v, want ErrNilContext without ErrBlocked", host, err)

@@ -48,8 +48,9 @@ unspecified address can connect to the local host.
 `CheckHost(ctx, resolver, host, allow)` takes the host as returned by
 `url.URL.Hostname()`. It checks a literal directly and uses
 `LookupNetIP(ctx, "ip", host)` for a name. A nil resolver uses
-`net.DefaultResolver`. Any refused record refuses the whole host. A successful
-check returns the unmapped addresses in resolver order.
+`net.DefaultResolver`. Any record that stays refused after `allow` refuses the
+whole host. A successful check returns the unmapped addresses in resolver
+order.
 
 - For early user-visible errors, run `CheckHost` as a pre-flight and use
   `Control` to enforce the policy when the connection resolves the name again.
